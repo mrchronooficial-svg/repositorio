@@ -13,19 +13,25 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
   },
+  // Contas so podem ser criadas pelo painel (admin.createUser), que chama a API
+  // no servidor. O cadastro publico pela internet fica bloqueado.
+  disabledPaths: ["/sign-up/email"],
   plugins: [nextCookies()],
 
   // Incluir campos customizados do usuário na sessão
+  // input: false impede que o proprio usuario defina ou altere esses campos
   user: {
     additionalFields: {
       nivel: {
         type: "string",
         required: false,
+        input: false,
       },
       ativo: {
         type: "boolean",
         required: false,
         defaultValue: true,
+        input: false,
       },
       acessoFinanceiro: {
         type: "boolean",
