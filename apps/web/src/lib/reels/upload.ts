@@ -46,8 +46,24 @@ async function enviarArquivo(arquivo: Blob, onProgresso: (pct: number) => void) 
   return blob.url;
 }
 
+const ERRO_FORMATO =
+  "Este vídeo não toca em todos os celulares. Exporte em MP4 (H.264) e envie de novo.";
+
+// HEVC (H.265, padrão do iPhone) toca em quem envia, mas em parte dos Androids e
+// computadores o cliente veria só a capa. O formato fica no índice do arquivo, que
+// pode estar no começo ou no fim.
+async function ehHevc(arquivo: File) {
+  const TRECHO = 2 * 1024 * 1024;
+  const partes = [arquivo.slice(0, TRECHO), arquivo.slice(Math.max(TRECHO, arquivo.size - TRECHO))];
+  const textos = await Promise.all(
+    partes.map(async (parte) => new TextDecoder("latin1").decode(await parte.arrayBuffer())),
+  );
+  // Logo após o "stsd" vem o formato da faixa de vídeo
+  return textos.some((texto) => /stsd[\s\S]{12}(hvc1|hev1|dvh1|dvhe)/.test(texto));
+}
+
 // Extrai um quadro do vídeo para a capa. Também serve de teste: se o navegador
-// não decodifica o vídeo (ex.: HEVC do iPhone), parte dos clientes também não veria.
+// não decodifica o vídeo, parte dos clientes também não veria.
 function gerarCapa(arquivo: File) {
   return new Promise<Blob>((resolve, reject) => {
     const video = document.createElement("video");
@@ -58,11 +74,7 @@ function gerarCapa(arquivo: File) {
     };
     const falhar = () => {
       encerrar();
-      reject(
-        new Error(
-          "Este vídeo não toca em todos os celulares. Exporte em MP4 (H.264) e envie de novo.",
-        ),
-      );
+      reject(new Error(ERRO_FORMATO));
     };
     const limite = setTimeout(falhar, 20_000);
 
@@ -115,6 +127,7 @@ export async function enviarMidia(
     };
   }
 
+  if (await ehHevc(arquivo)) throw new Error(ERRO_FORMATO);
   const capa = await gerarCapa(arquivo);
   const capaUrl = await enviarArquivo(capa, () => {});
   return {
