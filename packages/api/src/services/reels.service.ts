@@ -42,6 +42,14 @@ export const whereReelVisivel = {
   ],
 };
 
+// Curtidas iniciais exibidas no feed: de 37 a 55, sorteadas pelo id do post para o
+// número não mudar a cada visita. Não vão para o banco: o painel mostra só as reais.
+function curtidasIniciais(postId: string) {
+  let hash = 0;
+  for (const letra of postId) hash = (hash * 31 + letra.charCodeAt(0)) >>> 0;
+  return 37 + (hash % 19);
+}
+
 export async function listarReelsPublicos(): Promise<ReelPublico[]> {
   const posts = await prisma.reelPost.findMany({
     where: whereReelVisivel,
@@ -70,7 +78,7 @@ export async function listarReelsPublicos(): Promise<ReelPublico[]> {
             midiaUrl: post.midiaUrl,
             capaUrl: post.capaUrl,
             vendido: estaVendido(post),
-            curtidas: post._count.curtidas,
+            curtidas: curtidasIniciais(post.id) + post._count.curtidas,
             comentarios: post._count.comentarios,
           },
         ]

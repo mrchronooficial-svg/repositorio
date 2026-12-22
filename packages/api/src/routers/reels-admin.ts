@@ -27,7 +27,7 @@ const dadosPost = z
     midiaUrl: urlMidia.nullable(),
     capaUrl: urlMidia.nullable(),
     publicado: z.boolean(),
-    vendido: z.boolean(),
+    vendido: z.boolean().optional(), // ausente em abas abertas antes de uma atualizacao: mantem o valor atual
   })
   .refine((d) => (d.midiaTipo === null) === (d.midiaUrl === null), {
     message: "Mídia inválida",
@@ -69,7 +69,7 @@ export const reelsAdminRouter = router({
 
   // Peças do estoque que ainda não têm post
   listarEstoque: socioOuAdminProcedure
-    .input(z.object({ busca: z.string().trim().max(100), vendidas: z.boolean() }))
+    .input(z.object({ busca: z.string().trim().max(100), vendidas: z.boolean().default(false) }))
     .query(async ({ input }) => {
       const contem = { contains: input.busca, mode: "insensitive" as const };
       const pecas = await prisma.peca.findMany({
