@@ -1,0 +1,147 @@
+import {
+  ArrowLeft,
+  ArrowRight,
+  Heart,
+  ImageOff,
+  MessageCircle,
+  Pencil,
+  Play,
+  Trash2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { formatarPreco } from "@/lib/catalogo/price";
+import type { PostAdmin } from "./tipos";
+
+interface PostCardProps {
+  post: PostAdmin;
+  primeiro: boolean;
+  ultimo: boolean;
+  ocupado: boolean;
+  aoEditar: () => void;
+  aoPublicar: (publicado: boolean) => void;
+  aoMover: (direcao: "antes" | "depois") => void;
+  aoExcluir: () => void;
+}
+
+export function PostCard({
+  post,
+  primeiro,
+  ultimo,
+  ocupado,
+  aoEditar,
+  aoPublicar,
+  aoMover,
+  aoExcluir,
+}: PostCardProps) {
+  const nome = `${post.marca} ${post.modelo}`;
+  const miniatura = post.midiaTipo === "VIDEO" ? post.capaUrl : post.midiaUrl;
+
+  return (
+    <article className="overflow-hidden rounded-xl border bg-card">
+      <button
+        type="button"
+        onClick={aoEditar}
+        aria-label={`Editar ${nome}`}
+        className="relative block aspect-[4/5] w-full bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      >
+        {miniatura ? (
+          <img src={miniatura} alt="" className="size-full object-cover" />
+        ) : (
+          <span className="flex size-full flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+            <ImageOff className="size-6" strokeWidth={1.5} />
+            Sem foto ou vídeo
+          </span>
+        )}
+        {post.midiaTipo === "VIDEO" && (
+          <Play
+            className="absolute top-3 right-3 size-5 fill-white text-white drop-shadow-md"
+            aria-label="Vídeo"
+          />
+        )}
+        {post.foraDeVenda && (
+          <span className="absolute inset-x-0 bottom-0 bg-black/75 px-3 py-2 text-left text-xs text-white">
+            Fora do feed: a peça não está mais à venda
+          </span>
+        )}
+      </button>
+
+      <div className="space-y-3 p-3">
+        <div>
+          <h3 className="truncate text-sm font-medium" title={nome}>
+            {nome}
+          </h3>
+          <p className="truncate text-xs text-muted-foreground">
+            {post.preco === null ? "Consulte o valor" : formatarPreco(post.preco)}
+            {post.peca && `, ${post.peca.sku}`}
+          </p>
+        </div>
+
+        <div className="flex items-center justify-between">
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <Switch
+              checked={post.publicado}
+              disabled={ocupado}
+              onCheckedChange={(publicado) => aoPublicar(publicado)}
+            />
+            {post.publicado ? "Publicado" : "Rascunho"}
+          </label>
+          <div className="flex gap-2.5 text-xs text-muted-foreground tabular-nums">
+            <span className="flex items-center gap-1" title="Curtidas">
+              <Heart className="size-3.5" /> {post.curtidas}
+            </span>
+            <span className="flex items-center gap-1" title="Comentários aprovados">
+              <MessageCircle className="size-3.5" /> {post.comentarios}
+            </span>
+          </div>
+        </div>
+
+        <div className="-mx-1 flex justify-between border-t pt-2">
+          <div className="flex">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              disabled={primeiro || ocupado}
+              onClick={() => aoMover("antes")}
+              aria-label="Mostrar antes no feed"
+              title="Mostrar antes no feed"
+            >
+              <ArrowLeft />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              disabled={ultimo || ocupado}
+              onClick={() => aoMover("depois")}
+              aria-label="Mostrar depois no feed"
+              title="Mostrar depois no feed"
+            >
+              <ArrowRight />
+            </Button>
+          </div>
+          <div className="flex">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              onClick={aoEditar}
+              aria-label="Editar post"
+              title="Editar post"
+            >
+              <Pencil />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              disabled={ocupado}
+              onClick={aoExcluir}
+              aria-label="Excluir post"
+              title="Excluir post"
+            >
+              <Trash2 />
+            </Button>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}

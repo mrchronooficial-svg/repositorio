@@ -17,6 +17,8 @@ import { catalogoAdminRouter } from "./catalogo-admin";
 import { dropRouter } from "./drop";
 import { leadRouter } from "./lead";
 import { leadVipRouter } from "./lead-vip";
+import { reelsRouter } from "./reels";
+import { reelsAdminRouter } from "./reels-admin";
 
 export const appRouter = router({
   healthCheck: publicProcedure.query(() => {
@@ -46,5 +48,7 @@ export const appRouter = router({
   drop: dropRouter,
   lead: leadRouter,
   leadVip: leadVipRouter,
+  reels: reelsRouter,
+  reelsAdmin: reelsAdminRouter,
 });
 export type AppRouter = typeof appRouter;

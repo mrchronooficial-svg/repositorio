@@ -9,7 +9,8 @@ export async function middleware(request: NextRequest) {
   const isPublicPath = publicPaths.includes(path);
   const isApiAuth = path.startsWith("/api/auth");
   const isApiTrpc = path.startsWith("/api/trpc");
-  const isCatalogo = path.startsWith("/catalogo");
+  const isCatalogo = path === "/catalogo" || path.startsWith("/catalogo/");
+  const isReels = path === "/reels" || path.startsWith("/reels/");
   const isWatchFit = path.startsWith("/watch-fit");
   const isComunidadeVip = path.startsWith("/comunidade-vip");
   const isStaticFile = path.startsWith("/_next") || path.includes(".");
@@ -20,6 +21,7 @@ export async function middleware(request: NextRequest) {
     isApiAuth ||
     isApiTrpc ||
     isCatalogo ||
+    isReels ||
     isWatchFit ||
     isComunidadeVip ||
     isStaticFile
@@ -49,7 +51,9 @@ export const config = {
      * - _next/static (static files)
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
+     * - api/reels-upload (valida a sessao na propria rota; o middleware
+     *   cortaria o corpo da requisicao em 10MB)
      */
-    "/((?!_next/static|_next/image|favicon.ico).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/reels-upload).*)",
   ],
 };

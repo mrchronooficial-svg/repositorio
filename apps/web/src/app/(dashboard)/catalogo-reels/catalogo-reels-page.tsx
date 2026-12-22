@@ -1,0 +1,166 @@
+"use client";
+
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Clapperboard, ExternalLink, Link2, Loader2, PackagePlus, Plus } from "lucide-react";
+import { toast } from "sonner";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { ComentariosAdmin } from "@/components/reels-admin/ComentariosAdmin";
+import { ImportarDialog } from "@/components/reels-admin/ImportarDialog";
+import { PostCard } from "@/components/reels-admin/PostCard";
+import { PostDialog } from "@/components/reels-admin/PostDialog";
+import type { PostAdmin } from "@/components/reels-admin/tipos";
+import { cn } from "@/lib/utils";
+import { trpc } from "@/utils/trpc";
+
+type Aba = "posts" | "comentarios";
+
+export function CatalogoReelsPage() {
+  const queryClient = useQueryClient();
+  const [aba, setAba] = useState<Aba>("posts");
+  const [importando, setImportando] = useState(false);
+  // "novo" abre o formulário vazio
+  const [editando, setEditando] = useState<PostAdmin | "novo" | null>(null);
+
+  const posts = useQuery(trpc.reelsAdmin.listar.queryOptions());
+  const comentarios = useQuery(trpc.reelsAdmin.listarComentarios.queryOptions());
+  const pendentes = comentarios.data?.filter((c) => !c.aprovado).length ?? 0;
+  const noAr = posts.data?.filter((p) => p.publicado && !p.foraDeVenda).length ?? 0;
+
+  const opcoes = {
+    onSettled: () => queryClient.invalidateQueries(trpc.reelsAdmin.pathFilter()),
+    onError: (erro: { message: string }) => {
+      toast.error(erro.message);
+    },
+  };
+  const publicar = useMutation(trpc.reelsAdmin.publicar.mutationOptions(opcoes));
+  const mover = useMutation(trpc.reelsAdmin.mover.mutationOptions(opcoes));
+  const excluir = useMutation(trpc.reelsAdmin.excluir.mutationOptions(opcoes));
+  const ocupado = publicar.isPending || mover.isPending || excluir.isPending;
+
+  const copiarLink = async () => {
+    const link = `${window.location.origin}/reels`;
+    try {
+      await navigator.clipboard.writeText(link);
+      toast.success("Link do catálogo copiado");
+    } catch {
+      toast.error(`Não foi possível copiar. O link é ${link}`);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Catálogo Reels</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {posts.data
+              ? `${noAr} de ${posts.data.length} posts no ar. Editar aqui não altera o estoque nem o catálogo antigo.`
+              : "Editar aqui não altera o estoque nem o catálogo antigo."}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" onClick={copiarLink}>
+            <Link2 /> Copiar link
+          </Button>
+          <a
+            href="/reels"
+            target="_blank"
+            rel="noreferrer"
+            className={buttonVariants({ variant: "ghost" })}
+          >
+            <ExternalLink /> Ver catálogo
+          </a>
+          <Button variant="outline" onClick={() => setImportando(true)}>
+            <PackagePlus /> Trazer do estoque
+          </Button>
+          <Button onClick={() => setEditando("novo")}>
+            <Plus /> Criar post
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex gap-6 border-b" role="tablist">
+        {(
+          [
+            ["posts", "Posts"],
+            ["comentarios", "Comentários"],
+          ] as const
+        ).map(([valor, rotulo]) => (
+          <button
+            key={valor}
+            type="button"
+            role="tab"
+            aria-selected={aba === valor}
+            onClick={() => setAba(valor)}
+            className={cn(
+              "-mb-px flex items-center gap-2 border-b-2 border-transparent pb-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
+              aba === valor && "border-primary text-foreground",
+            )}
+          >
+            {rotulo}
+            {valor === "comentarios" && pendentes > 0 && (
+              <span
+                className="rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground"
+                aria-label={`${pendentes} aguardando aprovação`}
+              >
+                {pendentes}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {aba === "comentarios" ? (
+        <ComentariosAdmin comentarios={comentarios.data} />
+      ) : posts.isError ? (
+        <p className="py-16 text-center text-sm text-muted-foreground">
+          Não foi possível carregar os posts. Atualize a página.
+        </p>
+      ) : !posts.data ? (
+        <Loader2 className="mx-auto my-16 size-6 animate-spin text-muted-foreground" />
+      ) : posts.data.length === 0 ? (
+        <div className="rounded-xl border border-dashed py-16 text-center">
+          <Clapperboard className="mx-auto size-8 text-muted-foreground" strokeWidth={1.5} />
+          <h2 className="mt-3 font-medium">Nenhum post ainda</h2>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
+            Traga peças do estoque ou crie um post do zero. Só aparece para os clientes o que você
+            publicar.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-5">
+          {posts.data.map((post, i) => (
+            <PostCard
+              key={post.id}
+              post={post}
+              primeiro={i === 0}
+              ultimo={i === posts.data.length - 1}
+              ocupado={ocupado}
+              aoEditar={() => setEditando(post)}
+              aoPublicar={(publicado) => publicar.mutate({ id: post.id, publicado })}
+              aoMover={(direcao) => mover.mutate({ id: post.id, direcao })}
+              aoExcluir={() => {
+                if (
+                  window.confirm(
+                    `Excluir o post "${post.marca} ${post.modelo}", com suas curtidas e comentários? A peça do estoque não é afetada.`,
+                  )
+                ) {
+                  excluir.mutate({ id: post.id });
+                }
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      <ImportarDialog aberto={importando} aoFechar={() => setImportando(false)} />
+      {editando && (
+        <PostDialog
+          post={editando === "novo" ? null : editando}
+          aoFechar={() => setEditando(null)}
+        />
+      )}
+    </div>
+  );
+}

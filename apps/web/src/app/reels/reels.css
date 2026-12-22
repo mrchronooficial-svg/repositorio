@@ -1,0 +1,17 @@
+/* Medidas do Reels do Instagram em uma tela de 390px: ícones de 24px, textos de
+   14px e contadores de 12px. Em telas maiores tudo cresce junto com o quadro 9:16,
+   mantendo a mesma proporção do celular. */
+.reel-escala {
+  --spacing: 0.25rem;
+  --text-xs: calc(var(--spacing) * 3);
+  --text-xs--line-height: calc(16 / 12);
+  --text-sm: calc(var(--spacing) * 3.5);
+  --text-sm--line-height: calc(18 / 14);
+  --text-base: calc(var(--spacing) * 4);
+  --text-base--line-height: calc(20 / 16);
+}
+@media (min-width: 640px) {
+  .reel-escala {
+    --spacing: max(0.25rem, calc(100dvh * 9 / 16 / 390 * 4));
+  }
+}

@@ -270,6 +270,7 @@ model Peca {
   venda                  Venda?
   pagamentosFornecedor   PagamentoFornecedor[]
   dropItems              DropItem[]
+  reelPost               ReelPost?
 
   @@index([sku])
   @@index([status])
@@ -1048,4 +1049,69 @@ model HistoricoStatusLeadVip {
   @@index([leadVipId])
   @@index([createdAt])
   @@map("historico_status_lead_vip")
+}
+
+// ============================================
+// CATALOGO REELS (feed publico em /reels)
+// Independente do estoque: os dados e a midia sao copias proprias.
+// pecaId e apenas um vinculo para saber se a peca ainda esta a venda.
+// ============================================
+
+enum ReelMidiaTipo {
+  VIDEO
+  IMAGEM
+}
+
+model ReelPost {
+  id            String         @id @default(cuid())
+  pecaId        String?        @unique // null = post criado direto no Catalogo Reels
+  peca          Peca?          @relation(fields: [pecaId], references: [id], onDelete: SetNull)
+  // Dados exibidos (editaveis sem afetar a peca do estoque)
+  marca         String
+  modelo        String
+  ano           Int?
+  tamanhoCaixa  Float?
+  materialCaixa String?
+  preco         Decimal?       @db.Decimal(10, 2) // null = "Consulte o valor"
+  legenda       String?
+  // Midia
+  midiaTipo     ReelMidiaTipo?
+  midiaUrl      String?
+  capaUrl       String? // Quadro de capa do video
+  // Controle
+  publicado     Boolean        @default(false)
+  ordem         Int            @default(0) // menor aparece primeiro
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  curtidas    ReelCurtida[]
+  comentarios ReelComentario[]
+
+  @@index([publicado, ordem])
+  @@map("reel_posts")
+}
+
+model ReelCurtida {
+  id          String   @id @default(cuid())
+  postId      String
+  post        ReelPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  visitanteId String // Identificador anonimo gerado no navegador do cliente
+  createdAt   DateTime @default(now())
+
+  @@unique([postId, visitanteId])
+  @@map("reel_curtidas")
+}
+
+model ReelComentario {
+  id        String   @id @default(cuid())
+  postId    String
+  post      ReelPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  nome      String
+  texto     String
+  aprovado  Boolean  @default(false) // So aparece no feed depois de aprovado
+  createdAt DateTime @default(now())
+
+  @@index([postId, aprovado])
+  @@index([aprovado, createdAt])
+  @@map("reel_comentarios")
 }

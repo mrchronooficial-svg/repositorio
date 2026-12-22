@@ -326,3 +326,24 @@
   background: oklch(0.30 0.08 240 / 0.2);
   color: oklch(0.20 0.05 240);
 }
+
+/* Catálogo Reels */
+@keyframes reel-coracao {
+  0% { transform: scale(0.4); opacity: 0; }
+  20% { transform: scale(1.1); opacity: 1; }
+  35%, 65% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.15) translateY(-24px); opacity: 0; }
+}
+.reel-coracao {
+  animation: reel-coracao 800ms ease-out forwards;
+}
+@keyframes reel-cta {
+  to { background-color: #fff; color: #0a1628; }
+}
+.reel-cta {
+  animation: reel-cta 400ms ease-out 1.5s forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reel-coracao { animation-duration: 1ms; animation-delay: 300ms; }
+  .reel-cta { animation-duration: 1ms; animation-delay: 0s; }
+}

@@ -18,6 +18,7 @@ import {
   DollarSign,
   Zap,
   UserPlus,
+  Clapperboard,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/utils/trpc";
@@ -51,6 +52,12 @@ const menuItems = [
     href: "/drop-do-dia",
     icon: Zap,
     color: "from-orange-500 to-red-500",
+  },
+  {
+    label: "Catálogo Reels",
+    href: "/catalogo-reels",
+    icon: Clapperboard,
+    color: "from-pink-500 to-rose-600",
   },
   {
     label: "Logistica",
@@ -152,6 +159,8 @@ export function Sidebar({ userLevel, acessoFinanceiro = false }: SidebarProps) {
           Menu Principal
         </p>
         {menuItems.map((item) => {
+          // Mostra preços: restrito a Admin e Sócio
+          if (item.href === "/catalogo-reels" && userLevel === "FUNCIONARIO") return null;
           const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
           const Icon = item.icon;
           const showLeadBadge = item.href === "/leads" && leadsNovos > 0;
