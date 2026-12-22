@@ -8,6 +8,7 @@ import type { ReelPublico } from "@gestaomrchrono/api/services/reels.service";
 import { gravarCurtidos, lerCurtidos, obterVisitanteId } from "@/lib/reels/visitante";
 import { trpc } from "@/utils/trpc";
 import { ComentariosSheet } from "./ComentariosSheet";
+import { LogoInstachrono } from "./LogoInstachrono";
 import { ReelSlide } from "./ReelSlide";
 
 interface ReelsFeedProps {
@@ -144,12 +145,9 @@ export function ReelsFeed({ posts, origem }: ReelsFeedProps) {
         </div>
 
         <header className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/50 to-transparent px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-8">
-          <span
-            className="flex h-11 items-center text-[length:calc(var(--spacing)*5.5)] leading-none font-semibold"
-            style={{ fontFamily: "var(--font-cormorant), serif" }}
-          >
-            Mr. Chrono
-          </span>
+          <div className="flex h-11 items-center">
+            <LogoInstachrono className="h-6.5 w-auto" />
+          </div>
           {postAtivo?.midiaTipo === "VIDEO" && (
             <button
               type="button"

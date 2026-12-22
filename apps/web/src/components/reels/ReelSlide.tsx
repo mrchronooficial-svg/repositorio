@@ -55,7 +55,9 @@ export function ReelSlide({
   const nomeComAno = post.ano ? `${nome} (${post.ano})` : nome;
   const preco = post.preco === null ? null : textoPrecoReels(post.preco);
   const link = `${origem}/reels/${post.id}`;
-  const mensagem = `Olá! Tenho interesse no ${nomeComAno}. Vi no catálogo da Mr. Chrono.\n\n${link}`;
+  const mensagem = post.vendido
+    ? `Olá! Vi no catálogo da Mr. Chrono que o ${nomeComAno} já foi vendido. Procuro um parecido.\n\n${link}`
+    : `Olá! Tenho interesse no ${nomeComAno}. Vi no catálogo da Mr. Chrono.\n\n${link}`;
   const linkWhatsApp = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(mensagem)}`;
   const fundo = post.midiaTipo === "VIDEO" ? post.capaUrl : post.midiaUrl;
   const detalhes = [
@@ -211,6 +213,11 @@ export function ReelSlide({
       <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-4 pt-28 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="flex items-end gap-4">
           <div className="min-w-0 flex-1">
+            {post.vendido && (
+              <span className="mb-3 inline-block rounded-md bg-red-600 px-2.5 py-1 text-sm font-semibold">
+                Vendido
+              </span>
+            )}
             <div className="flex items-center gap-3">
               <img src="/logo-mrchrono.webp" alt="" className="size-8 rounded-full" />
               <span className="text-sm font-semibold">@MrChrono</span>
@@ -298,7 +305,7 @@ export function ReelSlide({
             ativo && "reel-cta",
           )}
         >
-          Tenho interesse
+          {post.vendido ? "Quero um parecido" : "Tenho interesse"}
           <ChevronRight className="size-4" />
         </a>
       </div>

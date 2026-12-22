@@ -59,9 +59,14 @@ export function PostCard({
             aria-label="Vídeo"
           />
         )}
-        {post.foraDeVenda && (
+        {post.vendido && (
+          <span className="absolute top-3 left-3 rounded-md bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">
+            Vendido
+          </span>
+        )}
+        {post.foraDoFeed && (
           <span className="absolute inset-x-0 bottom-0 bg-black/75 px-3 py-2 text-left text-xs text-white">
-            Fora do feed: a peça não está mais à venda
+            Fora do feed: peça arquivada, com defeito ou perdida
           </span>
         )}
       </button>

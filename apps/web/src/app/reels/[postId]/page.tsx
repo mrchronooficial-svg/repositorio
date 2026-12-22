@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const post = (await buscarPosts()).find((p) => p.id === postId);
   if (!post) return {};
 
-  const title = `${post.marca} ${post.modelo}${post.ano ? ` (${post.ano})` : ""} — @MrChrono`;
+  const title = `${post.vendido ? "Vendido: " : ""}${post.marca} ${post.modelo}${post.ano ? ` (${post.ano})` : ""} — @MrChrono`;
   const description = post.legenda ?? "Veja este relógio no catálogo da Mr. Chrono.";
   const imagem = post.midiaTipo === "VIDEO" ? post.capaUrl : post.midiaUrl;
   return {

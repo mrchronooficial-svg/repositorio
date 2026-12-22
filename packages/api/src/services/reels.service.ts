@@ -12,15 +12,21 @@ export interface ReelPublico {
   midiaTipo: "VIDEO" | "IMAGEM";
   midiaUrl: string;
   capaUrl: string | null;
+  vendido: boolean;
   curtidas: number;
   comentarios: number;
 }
 
-// Status em que a peça vinculada deixa de estar à venda
-export const STATUS_FORA_DE_VENDA = ["VENDIDA", "DEFEITO", "PERDA"] as const;
+// Peças com estes status não aparecem no feed. As vendidas aparecem, com o selo "Vendido".
+export const STATUS_FORA_DO_FEED = ["DEFEITO", "PERDA"] as const;
+
+// Com peça vinculada, quem decide é o estoque; sem peça, a marcação feita no post
+export function estaVendido(post: { vendido: boolean; peca: { status: string } | null }) {
+  return post.peca ? post.peca.status === "VENDIDA" : post.vendido;
+}
 
 // Post visível ao público: publicado, com mídia e com a peça vinculada
-// (se houver) ainda à venda. O estoque é apenas consultado, nunca alterado.
+// (se houver) à venda ou vendida. O estoque é apenas consultado, nunca alterado.
 export const whereReelVisivel = {
   publicado: true,
   midiaUrl: { not: null },
@@ -30,7 +36,7 @@ export const whereReelVisivel = {
     {
       peca: {
         arquivado: false,
-        status: { notIn: [...STATUS_FORA_DE_VENDA] },
+        status: { notIn: [...STATUS_FORA_DO_FEED] },
       },
     },
   ],
@@ -41,6 +47,7 @@ export async function listarReelsPublicos(): Promise<ReelPublico[]> {
     where: whereReelVisivel,
     orderBy: [{ ordem: "asc" }, { createdAt: "desc" }],
     include: {
+      peca: { select: { status: true } },
       _count: {
         select: { curtidas: true, comentarios: { where: { aprovado: true } } },
       },
@@ -62,6 +69,7 @@ export async function listarReelsPublicos(): Promise<ReelPublico[]> {
             midiaTipo: post.midiaTipo,
             midiaUrl: post.midiaUrl,
             capaUrl: post.capaUrl,
+            vendido: estaVendido(post),
             curtidas: post._count.curtidas,
             comentarios: post._count.comentarios,
           },

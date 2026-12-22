@@ -45,6 +45,7 @@ export function PostDialog({
   const [centavos, setCentavos] = useState(post?.preco ? Math.round(post.preco * 100) : 0);
   const [legenda, setLegenda] = useState(post?.legenda ?? "");
   const [publicado, setPublicado] = useState(post?.publicado ?? false);
+  const [vendido, setVendido] = useState(post?.vendido ?? false);
   const [midia, setMidia] = useState<MidiaEnviada | null>(
     post?.midiaTipo && post.midiaUrl
       ? { midiaTipo: post.midiaTipo, midiaUrl: post.midiaUrl, capaUrl: post.capaUrl }
@@ -111,6 +112,8 @@ export function PostDialog({
                 midiaUrl: midia?.midiaUrl ?? null,
                 capaUrl: midia?.capaUrl ?? null,
                 publicado: publicado && midia !== null,
+                // Com peça vinculada, o selo segue o estoque
+                vendido: !post?.peca && vendido,
               },
             });
           }}
@@ -223,6 +226,18 @@ export function PostDialog({
                   />
                 </Campo>
               </div>
+              {post?.peca ? (
+                <p className="text-sm text-muted-foreground sm:col-span-2">
+                  {post.vendido
+                    ? "Aparece com o selo Vendido, porque a peça foi vendida no estoque."
+                    : "Quando a peça for vendida no estoque, o selo Vendido aparece sozinho."}
+                </p>
+              ) : (
+                <label className="flex items-center gap-3 text-sm sm:col-span-2">
+                  <Switch checked={vendido} onCheckedChange={(valor) => setVendido(valor)} />
+                  Marcar como vendida
+                </label>
+              )}
               <label className="flex items-center gap-3 text-sm sm:col-span-2">
                 <Switch
                   checked={publicado && midia !== null}

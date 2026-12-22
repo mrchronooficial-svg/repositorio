@@ -25,7 +25,7 @@ export function CatalogoReelsPage() {
   const posts = useQuery(trpc.reelsAdmin.listar.queryOptions());
   const comentarios = useQuery(trpc.reelsAdmin.listarComentarios.queryOptions());
   const pendentes = comentarios.data?.filter((c) => !c.aprovado).length ?? 0;
-  const noAr = posts.data?.filter((p) => p.publicado && !p.foraDeVenda).length ?? 0;
+  const noAr = posts.data?.filter((p) => p.publicado && !p.foraDoFeed).length ?? 0;
 
   const opcoes = {
     onSettled: () => queryClient.invalidateQueries(trpc.reelsAdmin.pathFilter()),

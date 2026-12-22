@@ -1,13 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond } from "next/font/google";
 import "./reels.css";
-
-const cormorant = Cormorant_Garamond({
-  subsets: ["latin"],
-  weight: ["600"],
-  variable: "--font-cormorant",
-  display: "swap",
-});
 
 // Como no Instagram, os textos usam a fonte do próprio aparelho
 const FONTE_DO_APARELHO =
@@ -33,7 +25,7 @@ export const viewport: Viewport = {
 export default function ReelsLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
-      className={`${cormorant.variable} bg-black text-white`}
+      className="bg-black text-white"
       style={{ fontFamily: FONTE_DO_APARELHO }}
     >
       {children}

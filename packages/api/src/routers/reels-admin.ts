@@ -3,7 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { router, socioOuAdminProcedure } from "../index";
 import prisma from "@gestaomrchrono/db";
 import { registrarAuditoria } from "../services/auditoria.service";
-import { STATUS_FORA_DE_VENDA } from "../services/reels.service";
+import { estaVendido, STATUS_FORA_DO_FEED } from "../services/reels.service";
 
 // ============================================
 // CATÁLOGO REELS — Router administrativo (Admin/Sócio)
@@ -27,6 +27,7 @@ const dadosPost = z
     midiaUrl: urlMidia.nullable(),
     capaUrl: urlMidia.nullable(),
     publicado: z.boolean(),
+    vendido: z.boolean(),
   })
   .refine((d) => (d.midiaTipo === null) === (d.midiaUrl === null), {
     message: "Mídia inválida",
@@ -56,10 +57,11 @@ export const reelsAdminRouter = router({
       ...post,
       preco: preco === null ? null : Number(preco),
       peca: peca && { id: peca.id, sku: peca.sku },
-      foraDeVenda:
+      vendido: estaVendido({ vendido: post.vendido, peca }),
+      foraDoFeed:
         peca !== null &&
         (peca.arquivado ||
-          STATUS_FORA_DE_VENDA.some((status) => status === peca.status)),
+          STATUS_FORA_DO_FEED.some((status) => status === peca.status)),
       curtidas: _count.curtidas,
       comentarios: _count.comentarios,
     }));
@@ -67,13 +69,15 @@ export const reelsAdminRouter = router({
 
   // Peças do estoque que ainda não têm post
   listarEstoque: socioOuAdminProcedure
-    .input(z.object({ busca: z.string().trim().max(100) }))
+    .input(z.object({ busca: z.string().trim().max(100), vendidas: z.boolean() }))
     .query(async ({ input }) => {
       const contem = { contains: input.busca, mode: "insensitive" as const };
       const pecas = await prisma.peca.findMany({
         where: {
           arquivado: false,
-          status: { notIn: [...STATUS_FORA_DE_VENDA] },
+          status: input.vendidas
+            ? "VENDIDA"
+            : { notIn: ["VENDIDA", ...STATUS_FORA_DO_FEED] },
           reelPost: null,
           ...(input.busca && {
             OR: [{ marca: contem }, { modelo: contem }, { sku: contem }],
@@ -107,7 +111,7 @@ export const reelsAdminRouter = router({
         where: {
           id: { in: input.pecaIds },
           arquivado: false,
-          status: { notIn: [...STATUS_FORA_DE_VENDA] },
+          status: { notIn: [...STATUS_FORA_DO_FEED] },
         },
         orderBy: { createdAt: "asc" },
         include: { fotos: { take: 1, orderBy: { ordem: "asc" } } },

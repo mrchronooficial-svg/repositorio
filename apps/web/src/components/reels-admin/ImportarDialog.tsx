@@ -29,10 +29,11 @@ export function ImportarDialog({
   const queryClient = useQueryClient();
   const [busca, setBusca] = useState("");
   const buscaAdiada = useDeferredValue(busca);
+  const [vendidas, setVendidas] = useState(false);
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
 
   const pecas = useQuery({
-    ...trpc.reelsAdmin.listarEstoque.queryOptions({ busca: buscaAdiada }),
+    ...trpc.reelsAdmin.listarEstoque.queryOptions({ busca: buscaAdiada, vendidas }),
     enabled: aberto,
     placeholderData: (anterior) => anterior,
   });
@@ -40,6 +41,7 @@ export function ImportarDialog({
   const fechar = () => {
     setSelecionadas(new Set());
     setBusca("");
+    setVendidas(false);
     aoFechar();
   };
 
@@ -72,6 +74,23 @@ export function ImportarDialog({
           </DialogDescription>
         </DialogHeader>
 
+        <div className="flex gap-2">
+          {[
+            { rotulo: "À venda", valor: false },
+            { rotulo: "Vendidas", valor: true },
+          ].map(({ rotulo, valor }) => (
+            <Button
+              key={rotulo}
+              size="sm"
+              variant={vendidas === valor ? "default" : "outline"}
+              aria-pressed={vendidas === valor}
+              onClick={() => setVendidas(valor)}
+            >
+              {rotulo}
+            </Button>
+          ))}
+        </div>
+
         <div className="relative">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -90,7 +109,9 @@ export function ImportarDialog({
             <p className="mt-16 px-6 text-center text-sm text-muted-foreground">
               {buscaAdiada
                 ? "Nenhuma peça encontrada."
-                : "Todas as peças à venda já estão no Catálogo Reels."}
+                : vendidas
+                  ? "Nenhuma peça vendida para trazer."
+                  : "Todas as peças à venda já estão no Catálogo Reels."}
             </p>
           ) : (
             <ul className="divide-y">

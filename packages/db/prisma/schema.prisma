@@ -1080,6 +1080,7 @@ model ReelPost {
   capaUrl       String? // Quadro de capa do video
   // Controle
   publicado     Boolean        @default(false)
+  vendido       Boolean        @default(false) // so para posts sem peca; com peca, vale o status do estoque
   ordem         Int            @default(0) // menor aparece primeiro
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
