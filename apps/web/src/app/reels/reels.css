@@ -24,11 +24,15 @@ body:has(.reels-pagina) {
 
 /* iPhone com Safari 26 ou mais novo: as barras são translúcidas e mostram a página
    por trás, mas só quando é o documento que rola e nada fica fixo nas bordas.
-   Cada post passa da área visível para cima e para baixo: embaixo o vídeo segue
-   atrás da barra; em cima vai a continuação desfocada dele. */
+   Cada post passa da área visível para cima e para baixo: embaixo tudo
+   termina em preto; em cima vai a continuação desfocada do vídeo. */
 .reel-tela-cheia {
   --barra-topo: 62px;
   --barra-base: 124px;
+  /* Vídeo 9:16 sem zoom, na largura da tela, um pouco para cima: assim o relógio
+     fica no centro. O que sobra embaixo é preto (ver .reel-rodape). */
+  --video-topo: calc(var(--barra-topo) - 14px);
+  --video-altura: min(100vw * 16 / 9, 100svh + var(--barra-base));
 }
 html:has(.reel-tela-cheia) {
   scroll-snap-type: y mandatory;
@@ -59,10 +63,10 @@ html:has(.reel-tela-cheia) {
   display: block;
   position: absolute;
   inset: 0 0 auto;
-  height: calc(var(--barra-topo) + 40px);
+  height: calc(var(--video-topo) + 40px);
   overflow: hidden;
   pointer-events: none;
-  mask-image: linear-gradient(to bottom, #000 var(--barra-topo), transparent);
+  mask-image: linear-gradient(to bottom, #000 var(--video-topo), transparent);
 }
 .reel-continuacao > div {
   position: absolute;
@@ -71,10 +75,10 @@ html:has(.reel-tela-cheia) {
 }
 .reel-continuacao img {
   position: absolute;
-  top: var(--barra-topo);
+  top: var(--video-topo);
   left: 0;
   width: 100%;
-  height: calc(100svh + var(--barra-base));
+  height: var(--video-altura);
   max-width: none;
   object-fit: cover;
   transform: scaleX(1.12); /* sobra lateral: sem ela, o desfoque cria um degrau na borda */
@@ -84,17 +88,16 @@ html:has(.reel-tela-cheia) {
   transform-origin: top;
 }
 
-/* Escurece atrás dos textos. Em tela cheia, clareia de novo sob a barra do Safari
-   para o vídeo continuar aparecendo. */
+/* Escurece atrás dos textos. Em tela cheia, chega ao preto total antes de o vídeo
+   acabar, para esconder o fim dele. */
 .reel-rodape {
   background-image: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.45) 50%, transparent);
 }
 .reel-tela-cheia .reel-rodape {
   background-image: linear-gradient(
     to top,
-    rgb(0 0 0 / 0.25),
-    rgb(0 0 0 / 0.6) var(--barra-base),
-    rgb(0 0 0 / 0.45) 55%,
+    #000 calc(var(--barra-base) + 80px),
+    rgb(0 0 0 / 0.55) 62%,
     transparent
   );
 }

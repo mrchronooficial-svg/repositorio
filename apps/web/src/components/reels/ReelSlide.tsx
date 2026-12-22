@@ -132,7 +132,7 @@ export function ReelSlide({
   };
 
   const classeMidia = cn(
-    "absolute inset-x-0 bottom-0 h-[calc(100%-var(--barra-topo,0px))] w-full",
+    "absolute inset-x-0 top-[var(--video-topo,0px)] h-[var(--video-altura,100%)] w-full",
     horizontal ? "object-contain" : "object-cover",
   );
 
