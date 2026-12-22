@@ -1,5 +1,16 @@
 import prisma from "@gestaomrchrono/db";
 
+// O cadastro de peças grava estes materiais sem acento; aqui muda só a exibição.
+const MATERIAL_COM_ACENTO: Record<string, string> = {
+  "Aco Inoxidavel": "Aço Inoxidável",
+  "Aco com Ouro": "Aço com Ouro",
+  "Plastico/Resina": "Plástico/Resina",
+  Ceramica: "Cerâmica",
+};
+
+const acentuarMaterial = (material: string | null) =>
+  material && (MATERIAL_COM_ACENTO[material] ?? material);
+
 export interface ReelPublico {
   id: string;
   marca: string;
@@ -71,7 +82,7 @@ export async function listarReelsPublicos(): Promise<ReelPublico[]> {
             modelo: post.modelo,
             ano: post.ano,
             tamanhoCaixa: post.tamanhoCaixa,
-            materialCaixa: post.materialCaixa,
+            materialCaixa: acentuarMaterial(post.materialCaixa),
             preco: post.preco === null ? null : Number(post.preco),
             legenda: post.legenda,
             midiaTipo: post.midiaTipo,
