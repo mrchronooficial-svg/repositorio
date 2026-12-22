@@ -6,6 +6,7 @@ import { ChevronDown, ChevronUp, Volume2, VolumeX, Watch } from "lucide-react";
 import { toast } from "sonner";
 import type { ReelPublico } from "@gestaomrchrono/api/services/reels.service";
 import { gravarCurtidos, lerCurtidos, obterVisitanteId } from "@/lib/reels/visitante";
+import { cn } from "@/lib/utils";
 import { trpc } from "@/utils/trpc";
 import { ComentariosSheet } from "./ComentariosSheet";
 import { LogoInstachrono } from "./LogoInstachrono";
@@ -14,11 +15,12 @@ import { ReelSlide } from "./ReelSlide";
 interface ReelsFeedProps {
   posts: ReelPublico[];
   origem: string;
+  telaCheia: boolean; // vídeo atrás das barras do Safari (ver reels.css)
 }
 
 const LOTE = 10;
 
-export function ReelsFeed({ posts, origem }: ReelsFeedProps) {
+export function ReelsFeed({ posts, origem, telaCheia }: ReelsFeedProps) {
   const feedRef = useRef<HTMLDivElement>(null);
   // Os comentários abrem dentro do feed para herdar as fontes desta página
   const [raiz, setRaiz] = useState<HTMLElement | null>(null);
@@ -33,21 +35,43 @@ export function ReelsFeed({ posts, origem }: ReelsFeedProps) {
 
   useEffect(() => setCurtidos(lerCurtidos()), []);
 
-  const aoRolar = () => {
+  // Em tela cheia quem rola é o documento; nos demais casos, a área do feed
+  const medir = useCallback(() => {
     const feed = feedRef.current;
-    if (!feed) return;
-    const indice = Math.round(feed.scrollTop / feed.clientHeight);
-    if (indice === ativo) return;
+    const altura = feed?.querySelector<HTMLElement>(".reel-post")?.offsetHeight;
+    if (!feed || !altura) return null;
+    const topo = telaCheia ? -feed.getBoundingClientRect().top : feed.scrollTop;
+    return { altura, indice: Math.max(0, Math.floor(topo / altura + (telaCheia ? 0.45 : 0.5))) };
+  }, [telaCheia]);
+
+  const aoRolar = () => {
+    const indice = medir()?.indice;
+    if (indice === undefined || indice === ativo) return;
     setAtivo(indice);
     if (posts.length > 1 && indice >= total - 5) setTotal(total + LOTE);
   };
 
   const irPara = useCallback((passo: 1 | -1) => {
-    const feed = feedRef.current;
-    if (!feed) return;
-    const atual = Math.round(feed.scrollTop / feed.clientHeight);
-    feed.scrollTo({ top: (atual + passo) * feed.clientHeight, behavior: "smooth" });
-  }, []);
+    const medida = medir();
+    if (!medida) return;
+    feedRef.current
+      ?.querySelectorAll(".reel-parada")
+      [medida.indice + passo]?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [medir]);
+
+  const aoRolarRef = useRef(aoRolar);
+  aoRolarRef.current = aoRolar;
+  useEffect(() => {
+    if (!telaCheia) return;
+    const rolar = () => aoRolarRef.current();
+    history.scrollRestoration = "manual";
+    feedRef.current?.querySelector(".reel-parada")?.scrollIntoView({ block: "start" });
+    window.addEventListener("scroll", rolar, { passive: true });
+    return () => {
+      history.scrollRestoration = "auto";
+      window.removeEventListener("scroll", rolar);
+    };
+  }, [telaCheia]);
 
   useEffect(() => {
     if (comentando) return;
@@ -105,24 +129,41 @@ export function ReelsFeed({ posts, origem }: ReelsFeedProps) {
   }
 
   const postAtivo = posts[ativo % posts.length];
+  const cabecalho = (post: ReelPublico | undefined) => (
+    <Cabecalho
+      temSom={post?.midiaTipo === "VIDEO"}
+      mudo={mudo}
+      aoAlternarSom={() => setMudo(!mudo)}
+    />
+  );
 
   return (
-    <main ref={setRaiz} className="reel-escala relative flex h-dvh justify-center overflow-hidden bg-black">
+    <main
+      ref={setRaiz}
+      className={cn(
+        "reel-escala relative flex justify-center bg-black",
+        telaCheia ? "reel-tela-cheia" : "h-dvh overflow-hidden",
+      )}
+    >
       <div className="relative h-full w-full sm:max-w-[calc(100dvh*9/16)]">
         <div
           ref={feedRef}
-          onScroll={aoRolar}
-          className="h-full snap-y snap-mandatory overflow-y-scroll overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          onScroll={telaCheia ? undefined : aoRolar}
+          className={cn(
+            !telaCheia &&
+              "h-full snap-y snap-mandatory overflow-y-scroll overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          )}
         >
           {Array.from({ length: total }, (_, i) => {
             const post = posts[i % posts.length];
             return (
               <section
                 key={i}
-                className="relative h-full snap-start snap-always overflow-hidden"
+                className="reel-post relative h-full snap-start snap-always overflow-hidden"
                 aria-hidden={i !== ativo}
                 inert={i !== ativo}
               >
+                <div className="reel-parada h-full w-0" aria-hidden="true" />
                 {/* Só o post atual e os vizinhos existem na página */}
                 {post && Math.abs(i - ativo) <= 1 && (
                   <ReelSlide
@@ -139,26 +180,13 @@ export function ReelsFeed({ posts, origem }: ReelsFeedProps) {
                     origem={origem}
                   />
                 )}
+                {telaCheia && Math.abs(i - ativo) <= 1 && cabecalho(post)}
               </section>
             );
           })}
         </div>
 
-        <header className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/50 to-transparent px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-8">
-          <div className="flex h-11 items-center">
-            <LogoInstachrono className="h-6.5 w-auto" />
-          </div>
-          {postAtivo?.midiaTipo === "VIDEO" && (
-            <button
-              type="button"
-              onClick={() => setMudo(!mudo)}
-              aria-label={mudo ? "Ativar som" : "Desativar som"}
-              className="pointer-events-auto -mr-2 flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white"
-            >
-              {mudo ? <VolumeX className="size-6" /> : <Volume2 className="size-6" />}
-            </button>
-          )}
-        </header>
+        {!telaCheia && cabecalho(postAtivo)}
       </div>
 
       {posts.length > 1 && (
@@ -189,5 +217,33 @@ export function ReelsFeed({ posts, origem }: ReelsFeedProps) {
         aoFechar={() => setComentando(null)}
       />
     </main>
+  );
+}
+
+function Cabecalho({
+  temSom,
+  mudo,
+  aoAlternarSom,
+}: {
+  temSom: boolean;
+  mudo: boolean;
+  aoAlternarSom: () => void;
+}) {
+  return (
+    <header className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/50 to-transparent px-4 pt-[calc(var(--barra-topo,0px)+max(0.5rem,env(safe-area-inset-top)))] pb-8">
+      <div className="flex h-11 items-center">
+        <LogoInstachrono className="h-6.5 w-auto" />
+      </div>
+      {temSom && (
+        <button
+          type="button"
+          onClick={aoAlternarSom}
+          aria-label={mudo ? "Ativar som" : "Desativar som"}
+          className="pointer-events-auto -mr-2 flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white"
+        >
+          {mudo ? <VolumeX className="size-6" /> : <Volume2 className="size-6" />}
+        </button>
+      )}
+    </header>
   );
 }

@@ -25,7 +25,7 @@ export const viewport: Viewport = {
 export default function ReelsLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
-      className="bg-black text-white"
+      className="reels-pagina bg-black text-white"
       style={{ fontFamily: FONTE_DO_APARELHO }}
     >
       {children}

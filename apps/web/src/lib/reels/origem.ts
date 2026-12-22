@@ -7,3 +7,10 @@ export async function obterOrigem() {
   const protocolo = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   return `${protocolo}://${host}`;
 }
+
+// Safari 26 ou mais novo no iPhone: barras translúcidas, com a página por trás
+export async function temBarrasTranslucidas(): Promise<boolean> {
+  const navegador = (await headers()).get("user-agent") ?? "";
+  const versao = /iPhone.*Version\/(\d+).*Safari/.exec(navegador)?.[1];
+  return Number(versao ?? 0) >= 26;
+}

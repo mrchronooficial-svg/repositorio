@@ -15,3 +15,86 @@
     --spacing: max(0.25rem, calc(100dvh * 9 / 16 / 390 * 4));
   }
 }
+
+/* Cor das barras do navegador quando não há vídeo atrás delas */
+html:has(.reels-pagina),
+body:has(.reels-pagina) {
+  background-color: #000;
+}
+
+/* iPhone com Safari 26 ou mais novo: as barras são translúcidas e mostram a página
+   por trás, mas só quando é o documento que rola e nada fica fixo nas bordas.
+   Cada post passa da área visível para cima e para baixo: embaixo o vídeo segue
+   atrás da barra; em cima vai a continuação desfocada dele. */
+.reel-tela-cheia {
+  --barra-topo: 62px;
+  --barra-base: 124px;
+}
+html:has(.reel-tela-cheia) {
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+}
+.reel-tela-cheia .reel-post {
+  height: calc(var(--barra-topo) + 100svh + var(--barra-base));
+  scroll-snap-align: none;
+  overflow: clip; /* com hidden, a página não enxerga o ponto de parada abaixo */
+}
+/* Ponto de parada da rolagem: do tamanho exato da área visível. O post inteiro é
+   mais alto que a tela, e a rolagem poderia parar no meio dele. */
+.reel-tela-cheia .reel-parada {
+  position: absolute;
+  inset: var(--barra-topo) 0 auto;
+  height: 100svh;
+  pointer-events: none;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+/* Continuação desfocada sob a barra de cima: a capa espelhada a partir da borda do
+   vídeo, para as cores emendarem, dissolvendo nos primeiros pixels dele. */
+.reel-continuacao {
+  display: none;
+}
+.reel-tela-cheia .reel-continuacao {
+  display: block;
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--barra-topo) + 40px);
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, #000 var(--barra-topo), transparent);
+}
+.reel-continuacao > div {
+  position: absolute;
+  inset: 0;
+  filter: blur(14px);
+}
+.reel-continuacao img {
+  position: absolute;
+  top: var(--barra-topo);
+  left: 0;
+  width: 100%;
+  height: calc(100svh + var(--barra-base));
+  max-width: none;
+  object-fit: cover;
+  transform: scaleX(1.12); /* sobra lateral: sem ela, o desfoque cria um degrau na borda */
+}
+.reel-continuacao img:first-child {
+  transform: scale(1.12, -1);
+  transform-origin: top;
+}
+
+/* Escurece atrás dos textos. Em tela cheia, clareia de novo sob a barra do Safari
+   para o vídeo continuar aparecendo. */
+.reel-rodape {
+  background-image: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.45) 50%, transparent);
+}
+.reel-tela-cheia .reel-rodape {
+  background-image: linear-gradient(
+    to top,
+    rgb(0 0 0 / 0.25),
+    rgb(0 0 0 / 0.6) var(--barra-base),
+    rgb(0 0 0 / 0.45) 55%,
+    transparent
+  );
+}

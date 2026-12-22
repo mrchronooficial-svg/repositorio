@@ -132,7 +132,7 @@ export function ReelSlide({
   };
 
   const classeMidia = cn(
-    "absolute inset-0 size-full",
+    "absolute inset-x-0 bottom-0 h-[calc(100%-var(--barra-topo,0px))] w-full",
     horizontal ? "object-contain" : "object-cover",
   );
 
@@ -185,6 +185,15 @@ export function ReelSlide({
         />
       )}
 
+      {!horizontal && fundo && (
+        <div className="reel-continuacao" aria-hidden="true">
+          <div>
+            <img src={fundo} alt="" />
+            <img src={fundo} alt="" />
+          </div>
+        </div>
+      )}
+
       <button
         type="button"
         onClick={aoTocar}
@@ -210,7 +219,7 @@ export function ReelSlide({
         )}
       </button>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-4 pt-28 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 reel-rodape px-4 pt-28 pb-[calc(var(--barra-base,0px)+max(1rem,env(safe-area-inset-bottom)))]">
         <div className="flex items-end gap-4">
           <div className="min-w-0 flex-1">
             {post.vendido && (
@@ -311,7 +320,7 @@ export function ReelSlide({
       </div>
 
       {post.midiaTipo === "VIDEO" && (
-        <div className="absolute inset-x-0 bottom-0 h-0.5 bg-white/20">
+        <div className="absolute inset-x-4 bottom-[calc(var(--barra-base,0px)+var(--spacing)*1.5)] h-0.5 overflow-hidden rounded-full bg-white/20">
           <div ref={progressoRef} className="h-full origin-left scale-x-0 bg-white" />
         </div>
       )}

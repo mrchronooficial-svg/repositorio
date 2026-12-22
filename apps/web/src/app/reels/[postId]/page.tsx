@@ -3,7 +3,7 @@ import type { Metadata, Route } from "next";
 import { redirect } from "next/navigation";
 import { listarReelsPublicos } from "@gestaomrchrono/api/services/reels.service";
 import { ReelsFeed } from "@/components/reels/ReelsFeed";
-import { obterOrigem } from "@/lib/reels/origem";
+import { obterOrigem, temBarrasTranslucidas } from "@/lib/reels/origem";
 
 const buscarPosts = cache(listarReelsPublicos);
 
@@ -28,13 +28,21 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ReelPage({ params }: Props) {
   const { postId } = await params;
-  const [posts, origem] = await Promise.all([buscarPosts(), obterOrigem()]);
+  const [posts, origem, telaCheia] = await Promise.all([
+    buscarPosts(),
+    obterOrigem(),
+    temBarrasTranslucidas(),
+  ]);
 
   const inicio = posts.findIndex((p) => p.id === postId);
   if (inicio === -1) redirect("/reels" as Route);
 
   // O feed começa no relógio compartilhado e segue a ordem normal
   return (
-    <ReelsFeed posts={[...posts.slice(inicio), ...posts.slice(0, inicio)]} origem={origem} />
+    <ReelsFeed
+      posts={[...posts.slice(inicio), ...posts.slice(0, inicio)]}
+      origem={origem}
+      telaCheia={telaCheia}
+    />
   );
 }
