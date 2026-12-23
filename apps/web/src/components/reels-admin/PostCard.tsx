@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { formatarPreco } from "@/lib/catalogo/price";
+import { cn } from "@/lib/utils";
 import type { PostAdmin } from "./tipos";
 
 interface PostCardProps {
@@ -23,6 +24,12 @@ interface PostCardProps {
   aoPublicar: (publicado: boolean) => void;
   aoMover: (direcao: "antes" | "depois") => void;
   aoExcluir: () => void;
+  arrastando: boolean; // este é o post que está sendo arrastado
+  marca: "antes" | "depois" | null; // onde o post arrastado vai entrar
+  aoArrastar: () => void;
+  aoPassarPorCima: (lado: "antes" | "depois") => void;
+  aoSoltar: () => void;
+  aoTerminarArraste: () => void;
 }
 
 export function PostCard({
@@ -34,20 +41,57 @@ export function PostCard({
   aoPublicar,
   aoMover,
   aoExcluir,
+  arrastando,
+  marca,
+  aoArrastar,
+  aoPassarPorCima,
+  aoSoltar,
+  aoTerminarArraste,
 }: PostCardProps) {
   const nome = `${post.marca} ${post.modelo}`;
   const miniatura = post.midiaTipo === "VIDEO" ? post.capaUrl : post.midiaUrl;
 
   return (
-    <article className="overflow-hidden rounded-xl border bg-card">
+    <article
+      draggable={!ocupado}
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", nome); // o Firefox só arrasta se houver dados
+        aoArrastar();
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        const area = e.currentTarget.getBoundingClientRect();
+        aoPassarPorCima(e.clientX < area.left + area.width / 2 ? "antes" : "depois");
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        aoSoltar();
+      }}
+      onDragEnd={aoTerminarArraste}
+      className={cn(
+        "relative cursor-grab rounded-xl border bg-card active:cursor-grabbing",
+        arrastando && "opacity-40",
+      )}
+    >
+      {marca && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none absolute inset-y-0 w-1 rounded-full bg-primary",
+            marca === "antes" ? "-left-3" : "-right-3",
+          )}
+        />
+      )}
       <button
         type="button"
         onClick={aoEditar}
         aria-label={`Editar ${nome}`}
-        className="relative block aspect-[4/5] w-full bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="relative block aspect-[4/5] w-full cursor-[inherit] overflow-hidden rounded-t-[inherit] bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         {miniatura ? (
-          <img src={miniatura} alt="" className="size-full object-cover" />
+          <img src={miniatura} alt="" draggable={false} className="size-full object-cover" />
         ) : (
           <span className="flex size-full flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
             <ImageOff className="size-6" strokeWidth={1.5} />

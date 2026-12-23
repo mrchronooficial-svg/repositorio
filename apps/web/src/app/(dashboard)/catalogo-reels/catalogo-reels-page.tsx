@@ -23,6 +23,9 @@ export function CatalogoReelsPage() {
   // "novo" abre o formulário vazio
   const [editando, setEditando] = useState<PostAdmin | "novo" | null>(null);
 
+  const [arrastado, setArrastado] = useState<string | null>(null);
+  const [destino, setDestino] = useState<{ id: string; lado: "antes" | "depois" } | null>(null);
+
   const posts = useQuery(trpc.reelsAdmin.listar.queryOptions());
   const comentarios = useQuery(trpc.reelsAdmin.listarComentarios.queryOptions());
   const vendidosOcultos = useQuery(trpc.reelsAdmin.vendidosOcultos.queryOptions());
@@ -37,13 +40,39 @@ export function CatalogoReelsPage() {
   };
   const publicar = useMutation(trpc.reelsAdmin.publicar.mutationOptions(opcoes));
   const mover = useMutation(trpc.reelsAdmin.mover.mutationOptions(opcoes));
+  const posicionar = useMutation(
+    trpc.reelsAdmin.posicionar.mutationOptions({
+      ...opcoes,
+      // Mostra a nova ordem na hora; se falhar, a lista volta ao que está salvo
+      onMutate: async ({ id, alvoId, lado }) => {
+        const chave = trpc.reelsAdmin.listar.queryKey();
+        await queryClient.cancelQueries({ queryKey: chave });
+        queryClient.setQueryData(chave, (atuais) => {
+          const movido = atuais?.find((p) => p.id === id);
+          if (!atuais || !movido) return atuais;
+          const nova = atuais.filter((p) => p.id !== id);
+          const alvo = nova.findIndex((p) => p.id === alvoId);
+          if (alvo === -1) return atuais;
+          nova.splice(lado === "antes" ? alvo : alvo + 1, 0, movido);
+          return nova;
+        });
+      },
+    }),
+  );
+  const soltar = () => {
+    if (arrastado && destino && destino.id !== arrastado) {
+      posicionar.mutate({ id: arrastado, alvoId: destino.id, lado: destino.lado });
+    }
+    setArrastado(null);
+    setDestino(null);
+  };
   const excluir = useMutation(trpc.reelsAdmin.excluir.mutationOptions(opcoes));
   const ocultarVendidos = useMutation(trpc.reelsAdmin.ocultarVendidos.mutationOptions(opcoes));
   // Durante o salvamento, já mostra a posição escolhida
   const ocultos = ocultarVendidos.isPending
     ? ocultarVendidos.variables.ocultar
     : (vendidosOcultos.data ?? false);
-  const ocupado = publicar.isPending || mover.isPending || excluir.isPending;
+  const ocupado = publicar.isPending || mover.isPending || posicionar.isPending || excluir.isPending;
 
   const copiarLink = async () => {
     const link = `${window.location.origin}/reels`;
@@ -152,29 +181,52 @@ export function CatalogoReelsPage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-5">
-          {posts.data.map((post, i) => (
-            <PostCard
-              key={post.id}
-              post={post}
-              primeiro={i === 0}
-              ultimo={i === posts.data.length - 1}
-              ocupado={ocupado}
-              aoEditar={() => setEditando(post)}
-              aoPublicar={(publicado) => publicar.mutate({ id: post.id, publicado })}
-              aoMover={(direcao) => mover.mutate({ id: post.id, direcao })}
-              aoExcluir={() => {
-                if (
-                  window.confirm(
-                    `Excluir o post "${post.marca} ${post.modelo}", com suas curtidas e comentários? A peça do estoque não é afetada.`,
-                  )
-                ) {
-                  excluir.mutate({ id: post.id });
-                }
-              }}
-            />
-          ))}
-        </div>
+        <>
+          <p className="text-sm text-muted-foreground">
+            Arraste um post para mudar a ordem em que ele aparece no catálogo.
+          </p>
+          <div
+            className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-5"
+            // O espaço entre os cards também aceita soltar, no último lugar marcado
+            onDragOver={(e) => arrastado && e.preventDefault()}
+            onDrop={soltar}
+          >
+            {posts.data.map((post, i) => (
+              <PostCard
+                key={post.id}
+                post={post}
+                primeiro={i === 0}
+                ultimo={i === posts.data.length - 1}
+                ocupado={ocupado}
+                arrastando={arrastado === post.id}
+                marca={destino?.id === post.id && arrastado !== post.id ? destino.lado : null}
+                aoArrastar={() => setArrastado(post.id)}
+                aoPassarPorCima={(lado) => {
+                  if (arrastado && (destino?.id !== post.id || destino.lado !== lado)) {
+                    setDestino({ id: post.id, lado });
+                  }
+                }}
+                aoSoltar={soltar}
+                aoTerminarArraste={() => {
+                  setArrastado(null);
+                  setDestino(null);
+                }}
+                aoEditar={() => setEditando(post)}
+                aoPublicar={(publicado) => publicar.mutate({ id: post.id, publicado })}
+                aoMover={(direcao) => mover.mutate({ id: post.id, direcao })}
+                aoExcluir={() => {
+                  if (
+                    window.confirm(
+                      `Excluir o post "${post.marca} ${post.modelo}", com suas curtidas e comentários? A peça do estoque não é afetada.`,
+                    )
+                  ) {
+                    excluir.mutate({ id: post.id });
+                  }
+                }}
+              />
+            ))}
+          </div>
+        </>
       )}
 
       <ImportarDialog aberto={importando} aoFechar={() => setImportando(false)} />

@@ -248,6 +248,40 @@ export const reelsAdminRouter = router({
       return { success: true };
     }),
 
+  // Arrastar e soltar: põe o post antes ou depois de outro, renumerando a lista
+  posicionar: socioOuAdminProcedure
+    .input(
+      z.object({
+        id: z.string().cuid(),
+        alvoId: z.string().cuid(),
+        lado: z.enum(["antes", "depois"]),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const posts = await prisma.reelPost.findMany({
+        orderBy: [{ ordem: "asc" }, { createdAt: "desc" }],
+        select: { id: true, ordem: true },
+      });
+      const movido = posts.find((p) => p.id === input.id);
+      const nova = posts.filter((p) => p.id !== input.id);
+      const alvo = nova.findIndex((p) => p.id === input.alvoId);
+      if (!movido || alvo === -1) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "A lista mudou. Atualize a página e tente de novo.",
+        });
+      }
+      nova.splice(input.lado === "antes" ? alvo : alvo + 1, 0, movido);
+      await prisma.$transaction(
+        nova.flatMap((p, ordem) =>
+          p.ordem === ordem
+            ? []
+            : [prisma.reelPost.update({ where: { id: p.id }, data: { ordem } })],
+        ),
+      );
+      return { success: true };
+    }),
+
   // Remove só o post; a peça continua no estoque
   excluir: socioOuAdminProcedure
     .input(z.object({ id: z.string().cuid() }))
