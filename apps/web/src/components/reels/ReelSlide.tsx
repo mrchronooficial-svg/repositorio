@@ -12,6 +12,10 @@ import { classeMidia, FundoMidia } from "./FundoMidia";
 const WHATSAPP = "5521995505427";
 const INTERVALO_TOQUE_DUPLO = 260;
 
+// Alguns aparelhos (ex.: iPhone em Modo Pouca Energia) recusam até vídeo sem som antes
+// de um toque na tela. Vale para a página toda, não só para o post em que foi descoberto.
+let reproducaoBloqueada = false;
+
 interface ReelSlideProps {
   post: ReelPublico;
   ativo: boolean;
@@ -47,6 +51,8 @@ export function ReelSlide({
   const videoRef = useRef<HTMLVideoElement>(null);
   const progressoRef = useRef<HTMLDivElement>(null);
   const toqueRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const liberadoEmRef = useRef(0); // momento do toque que destravou o vídeo
+  const [recusado, setRecusado] = useState(false); // o aparelho não deixou o vídeo tocar sozinho
   const [parado, setParado] = useState(false); // pausado pelo cliente
   const [expandida, setExpandida] = useState(false);
   const [cortada, setCortada] = useState(false); // legenda não coube em uma linha
@@ -81,14 +87,54 @@ export function ReelSlide({
     video.muted = mudo;
     if (!ativo || parado || pausado) {
       video.pause();
-      return;
+      // Com a reprodução bloqueada, um toque libera também os vídeos vizinhos
+      if (ativo || !reproducaoBloqueada) return;
     }
-    video.play().catch((erro: unknown) => {
-      // O navegador pode recusar som sem interação: continua sem som
-      if (erro instanceof DOMException && erro.name === "NotAllowedError" && !video.muted) {
-        aoBloquearSom();
+
+    const tocar = () => {
+      if (!ativo || !video.paused) return;
+      video.play().catch((erro: unknown) => {
+        if (!(erro instanceof DOMException) || erro.name !== "NotAllowedError") return;
+        // O navegador pode recusar só o som: continua sem som
+        if (!video.muted) return aoBloquearSom();
+        reproducaoBloqueada = true;
+        setRecusado(true);
+      });
+    };
+    const aoInteragir = () => {
+      if (!reproducaoBloqueada || !video.paused) return;
+      if (ativo) {
+        liberadoEmRef.current = Date.now();
+        return tocar();
       }
-    });
+      video.muted = true;
+      video.play().then(
+        () => {
+          video.pause();
+          video.currentTime = 0;
+        },
+        () => {},
+      );
+    };
+    const aoVoltar = () => {
+      if (document.visibilityState === "visible") tocar();
+    };
+
+    tocar();
+    // Tenta de novo quando o vídeo termina de carregar, quando o cliente volta do
+    // WhatsApp e a cada toque na tela
+    video.addEventListener("canplay", tocar);
+    document.addEventListener("visibilitychange", aoVoltar);
+    window.addEventListener("pageshow", aoVoltar);
+    document.addEventListener("touchend", aoInteragir, { capture: true, passive: true });
+    document.addEventListener("click", aoInteragir, true);
+    return () => {
+      video.removeEventListener("canplay", tocar);
+      document.removeEventListener("visibilitychange", aoVoltar);
+      window.removeEventListener("pageshow", aoVoltar);
+      document.removeEventListener("touchend", aoInteragir, true);
+      document.removeEventListener("click", aoInteragir, true);
+    };
     // aoBloquearSom não muda o estado de reprodução
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ativo, parado, pausado, mudo]);
@@ -112,6 +158,8 @@ export function ReelSlide({
     }
     toqueRef.current = setTimeout(() => {
       toqueRef.current = null;
+      // O toque que destravou o vídeo não deve pausá-lo em seguida
+      if (Date.now() - liberadoEmRef.current < 1000) return;
       if (post.midiaTipo === "VIDEO") setParado((p) => !p);
     }, INTERVALO_TOQUE_DUPLO);
   };
@@ -147,6 +195,9 @@ export function ReelSlide({
             loop
             playsInline
             preload="auto"
+            onPlaying={() => {
+              if (ativo) setRecusado(false);
+            }}
             onLoadedMetadata={(e) =>
               setHorizontal(e.currentTarget.videoWidth / e.currentTarget.videoHeight > 0.8)
             }
@@ -157,6 +208,19 @@ export function ReelSlide({
               }
             }}
           />
+          {/* O Safari toca um MP4 dentro de <img> como se fosse um GIF, mesmo com o vídeo
+              bloqueado. Nos outros navegadores a imagem falha e fica a capa. */}
+          {recusado && ativo && !parado && (
+            <img
+              data-reserva
+              src={post.midiaUrl}
+              alt=""
+              className={classeMidia(horizontal)}
+              onError={(e) => {
+                e.currentTarget.hidden = true;
+              }}
+            />
+          )}
           {!horizontal && <FundoMidia src={post.capaUrl} horizontal={false} />}
           <button
             type="button"
