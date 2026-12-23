@@ -36,6 +36,16 @@ export function estaVendido(post: { vendido: boolean; peca: { status: string } |
   return post.peca ? post.peca.status === "VENDIDA" : post.vendido;
 }
 
+// Botão "Ocultar selo Vendido" da aba Catálogo Reels. Muda só o que o cliente vê.
+export const CHAVE_OCULTAR_VENDIDOS = "reels_ocultar_vendidos";
+
+export async function vendidosOcultos() {
+  const config = await prisma.configuracao.findUnique({
+    where: { chave: CHAVE_OCULTAR_VENDIDOS },
+  });
+  return config?.valor === "true";
+}
+
 // Post visível ao público: publicado, com mídia e com a peça vinculada
 // (se houver) à venda ou vendida. O estoque é apenas consultado, nunca alterado.
 export const whereReelVisivel = {
@@ -62,16 +72,19 @@ function curtidasIniciais(postId: string) {
 }
 
 export async function listarReelsPublicos(): Promise<ReelPublico[]> {
-  const posts = await prisma.reelPost.findMany({
-    where: whereReelVisivel,
-    orderBy: [{ ordem: "asc" }, { createdAt: "desc" }],
-    include: {
-      peca: { select: { status: true } },
-      _count: {
-        select: { curtidas: true, comentarios: { where: { aprovado: true } } },
+  const [ocultarVendidos, posts] = await Promise.all([
+    vendidosOcultos(),
+    prisma.reelPost.findMany({
+      where: whereReelVisivel,
+      orderBy: [{ ordem: "asc" }, { createdAt: "desc" }],
+      include: {
+        peca: { select: { status: true } },
+        _count: {
+          select: { curtidas: true, comentarios: { where: { aprovado: true } } },
+        },
       },
-    },
-  });
+    }),
+  ]);
 
   return posts.flatMap((post) =>
     post.midiaUrl && post.midiaTipo
@@ -88,7 +101,7 @@ export async function listarReelsPublicos(): Promise<ReelPublico[]> {
             midiaTipo: post.midiaTipo,
             midiaUrl: post.midiaUrl,
             capaUrl: post.capaUrl,
-            vendido: estaVendido(post),
+            vendido: !ocultarVendidos && estaVendido(post),
             curtidas: curtidasIniciais(post.id) + post._count.curtidas,
             comentarios: post._count.comentarios,
           },

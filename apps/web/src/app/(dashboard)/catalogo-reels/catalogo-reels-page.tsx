@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clapperboard, ExternalLink, Link2, Loader2, PackagePlus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { ComentariosAdmin } from "@/components/reels-admin/ComentariosAdmin";
 import { ImportarDialog } from "@/components/reels-admin/ImportarDialog";
 import { PostCard } from "@/components/reels-admin/PostCard";
@@ -24,6 +25,7 @@ export function CatalogoReelsPage() {
 
   const posts = useQuery(trpc.reelsAdmin.listar.queryOptions());
   const comentarios = useQuery(trpc.reelsAdmin.listarComentarios.queryOptions());
+  const vendidosOcultos = useQuery(trpc.reelsAdmin.vendidosOcultos.queryOptions());
   const pendentes = comentarios.data?.filter((c) => !c.aprovado).length ?? 0;
   const noAr = posts.data?.filter((p) => p.publicado && !p.foraDoFeed).length ?? 0;
 
@@ -36,6 +38,11 @@ export function CatalogoReelsPage() {
   const publicar = useMutation(trpc.reelsAdmin.publicar.mutationOptions(opcoes));
   const mover = useMutation(trpc.reelsAdmin.mover.mutationOptions(opcoes));
   const excluir = useMutation(trpc.reelsAdmin.excluir.mutationOptions(opcoes));
+  const ocultarVendidos = useMutation(trpc.reelsAdmin.ocultarVendidos.mutationOptions(opcoes));
+  // Durante o salvamento, já mostra a posição escolhida
+  const ocultos = ocultarVendidos.isPending
+    ? ocultarVendidos.variables.ocultar
+    : (vendidosOcultos.data ?? false);
   const ocupado = publicar.isPending || mover.isPending || excluir.isPending;
 
   const copiarLink = async () => {
@@ -79,6 +86,22 @@ export function CatalogoReelsPage() {
           </Button>
         </div>
       </div>
+
+      <label className="flex items-center justify-between gap-4 rounded-xl border p-4">
+        <span>
+          <span className="block text-sm font-medium">Ocultar selo Vendido</span>
+          <span className="mt-1 block text-sm text-muted-foreground">
+            {ocultos
+              ? "Ligado: para os clientes, os relógios vendidos aparecem como disponíveis. Nesta tela, o selo continua."
+              : "Desligado: os clientes veem o selo Vendido nos relógios já vendidos."}
+          </span>
+        </span>
+        <Switch
+          checked={ocultos}
+          disabled={vendidosOcultos.data === undefined || ocultarVendidos.isPending}
+          onCheckedChange={(ocultar) => ocultarVendidos.mutate({ ocultar })}
+        />
+      </label>
 
       <div className="flex gap-6 border-b" role="tablist">
         {(

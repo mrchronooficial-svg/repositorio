@@ -3,7 +3,12 @@ import { TRPCError } from "@trpc/server";
 import { router, socioOuAdminProcedure } from "../index";
 import prisma from "@gestaomrchrono/db";
 import { registrarAuditoria } from "../services/auditoria.service";
-import { estaVendido, STATUS_FORA_DO_FEED } from "../services/reels.service";
+import {
+  CHAVE_OCULTAR_VENDIDOS,
+  estaVendido,
+  STATUS_FORA_DO_FEED,
+  vendidosOcultos,
+} from "../services/reels.service";
 
 // ============================================
 // CATÁLOGO REELS — Router administrativo (Admin/Sócio)
@@ -66,6 +71,26 @@ export const reelsAdminRouter = router({
       comentarios: _count.comentarios,
     }));
   }),
+
+  vendidosOcultos: socioOuAdminProcedure.query(() => vendidosOcultos()),
+
+  // Esconde ou volta a mostrar o selo "Vendido" para os clientes, em todos os posts
+  ocultarVendidos: socioOuAdminProcedure
+    .input(z.object({ ocultar: z.boolean() }))
+    .mutation(async ({ input, ctx }) => {
+      const valor = String(input.ocultar);
+      await prisma.configuracao.upsert({
+        where: { chave: CHAVE_OCULTAR_VENDIDOS },
+        update: { valor },
+        create: { chave: CHAVE_OCULTAR_VENDIDOS, valor },
+      });
+      await registrarAuditoria({
+        userId: ctx.user.id,
+        acao: input.ocultar ? "OCULTAR_VENDIDOS" : "MOSTRAR_VENDIDOS",
+        entidade: "REEL_POST",
+      });
+      return { success: true };
+    }),
 
   // Peças do estoque que ainda não têm post
   listarEstoque: socioOuAdminProcedure
