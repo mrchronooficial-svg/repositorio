@@ -74,7 +74,14 @@ export function PostDialog({
       if (!arquivo) return;
       setProgresso(0);
       try {
-        setMidia(await enviarMidia(arquivo, setProgresso));
+        const enviada = await enviarMidia(arquivo, setProgresso);
+        setMidia(enviada);
+        if (enviada.precisaConverter) {
+          toast.warning(
+            "Vídeo enviado, mas ainda precisa ser convertido. Até lá, alguns celulares não mostram o vídeo.",
+            { duration: 10_000 },
+          );
+        }
       } catch (erro) {
         toast.error(erro instanceof Error ? erro.message : "Erro ao enviar o arquivo");
       } finally {

@@ -7,6 +7,8 @@ export interface MidiaEnviada {
   midiaTipo: "VIDEO" | "IMAGEM";
   midiaUrl: string;
   capaUrl: string | null;
+  // Vídeo aceito, mas que parte dos clientes só vê depois de convertido para H.264
+  precisaConverter?: boolean;
 }
 
 function enviarLocal(arquivo: Blob, onProgresso: (pct: number) => void) {
@@ -127,12 +129,17 @@ export async function enviarMidia(
     };
   }
 
-  if (await ehHevc(arquivo)) throw new Error(ERRO_FORMATO);
-  const capa = await gerarCapa(arquivo);
-  const capaUrl = await enviarArquivo(capa, () => {});
+  // HEVC é aceito e convertido depois. Se este navegador não o abre, segue sem capa.
+  const precisaConverter = await ehHevc(arquivo);
+  const capa = await gerarCapa(arquivo).catch((erro: unknown) => {
+    if (precisaConverter) return null;
+    throw erro;
+  });
+  const capaUrl = capa && (await enviarArquivo(capa, () => {}));
   return {
     midiaTipo: "VIDEO",
     midiaUrl: await enviarArquivo(arquivo, onProgresso),
     capaUrl,
+    precisaConverter,
   };
 }
