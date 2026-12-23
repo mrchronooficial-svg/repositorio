@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { CarrosselFotos } from "./CarrosselFotos";
 import { classeMidia, FundoMidia } from "./FundoMidia";
 
-const WHATSAPP = "552131960347";
+const WHATSAPP = "5521995505427";
 const INTERVALO_TOQUE_DUPLO = 260;
 
 // Alguns aparelhos (ex.: iPhone em Modo Pouca Energia) recusam até vídeo sem som antes
