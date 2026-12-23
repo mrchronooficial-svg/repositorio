@@ -1078,6 +1078,7 @@ model ReelPost {
   midiaTipo     ReelMidiaTipo?
   midiaUrl      String?
   capaUrl       String? // Quadro de capa do video
+  fotosExtras   String[]       @default([]) // post de fotos: a primeira fica em midiaUrl, as outras aqui
   // Controle
   publicado     Boolean        @default(false)
   vendido       Boolean        @default(false) // so para posts sem peca; com peca, vale o status do estoque

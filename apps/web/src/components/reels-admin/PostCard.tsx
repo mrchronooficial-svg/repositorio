@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Heart,
   ImageOff,
+  Images,
   MessageCircle,
   Pencil,
   Play,
@@ -58,6 +59,12 @@ export function PostCard({
             className="absolute top-3 right-3 size-5 fill-white text-white drop-shadow-md"
             aria-label="Vídeo"
           />
+        )}
+        {post.midiaTipo === "IMAGEM" && post.fotosExtras.length > 0 && (
+          <span className="absolute top-3 right-3 flex items-center gap-1 rounded-md bg-black/60 px-2 py-0.5 text-xs font-medium text-white tabular-nums">
+            <Images className="size-3.5" aria-hidden="true" />
+            {post.fotosExtras.length + 1} fotos
+          </span>
         )}
         {post.vendido && (
           <span className="absolute top-3 left-3 rounded-md bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">

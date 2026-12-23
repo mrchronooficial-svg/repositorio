@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import type { ReelPublico } from "@gestaomrchrono/api/services/reels.service";
 import { textoPrecoReels } from "@/lib/reels/preco";
 import { cn } from "@/lib/utils";
+import { CarrosselFotos } from "./CarrosselFotos";
+import { classeMidia, FundoMidia } from "./FundoMidia";
 
 const WHATSAPP = "5521995505427";
 const INTERVALO_TOQUE_DUPLO = 260;
@@ -49,6 +51,7 @@ export function ReelSlide({
   const [expandida, setExpandida] = useState(false);
   const [cortada, setCortada] = useState(false); // legenda não coube em uma linha
   const [horizontal, setHorizontal] = useState(false);
+  const [foto, setFoto] = useState(0); // posição no carrossel
   const [coracao, setCoracao] = useState<{ x: number; y: number; id: number } | null>(null);
 
   const nome = `${post.marca} ${post.modelo}`;
@@ -59,7 +62,6 @@ export function ReelSlide({
     ? `Olá! Vi no catálogo da Mr. Chrono que o ${nomeComAno} já foi vendido. Procuro um parecido.\n\n${link}`
     : `Olá! Tenho interesse no ${nomeComAno}. Vi no catálogo da Mr. Chrono.\n\n${link}`;
   const linkWhatsApp = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(mensagem)}`;
-  const fundo = post.midiaTipo === "VIDEO" ? post.capaUrl : post.midiaUrl;
   const detalhes = [
     post.tamanhoCaixa && `${post.tamanhoCaixa.toLocaleString("pt-BR")} mm`,
     post.materialCaixa,
@@ -99,7 +101,7 @@ export function ReelSlide({
   );
 
   // Um toque pausa; dois toques curtem
-  const aoTocar = (e: React.MouseEvent<HTMLButtonElement>) => {
+  const aoTocar = (e: React.MouseEvent<HTMLElement>) => {
     if (toqueRef.current) {
       clearTimeout(toqueRef.current);
       toqueRef.current = null;
@@ -131,93 +133,63 @@ export function ReelSlide({
     }
   };
 
-  const classeMidia = cn(
-    "absolute inset-x-0 top-[var(--video-topo,0px)] h-[var(--video-altura,100%)] w-full",
-    horizontal ? "object-contain" : "object-cover",
-  );
-
   return (
     <article className="absolute inset-0 select-none" aria-label={nomeComAno}>
-      {/* Mídia quadrada ou deitada aparece inteira sobre o próprio fundo desfocado */}
-      {horizontal && fundo && (
-        <img
-          src={fundo}
-          alt=""
-          className="absolute inset-0 size-full scale-125 object-cover opacity-50 blur-2xl"
-        />
-      )}
       {post.midiaTipo === "VIDEO" ? (
-        <video
-          ref={videoRef}
-          src={post.midiaUrl}
-          poster={post.capaUrl ?? undefined}
-          className={classeMidia}
-          muted
-          loop
-          playsInline
-          preload="auto"
-          onLoadedMetadata={(e) =>
-            setHorizontal(e.currentTarget.videoWidth / e.currentTarget.videoHeight > 0.8)
-          }
-          onTimeUpdate={(e) => {
-            const { currentTime, duration } = e.currentTarget;
-            if (progressoRef.current && duration) {
-              progressoRef.current.style.transform = `scaleX(${currentTime / duration})`;
+        <>
+          {horizontal && <FundoMidia src={post.capaUrl} horizontal />}
+          <video
+            ref={videoRef}
+            src={post.midiaUrl}
+            poster={post.capaUrl ?? undefined}
+            className={classeMidia(horizontal)}
+            muted
+            loop
+            playsInline
+            preload="auto"
+            onLoadedMetadata={(e) =>
+              setHorizontal(e.currentTarget.videoWidth / e.currentTarget.videoHeight > 0.8)
             }
-          }}
-        />
-      ) : (
-        <img
-          // Foto em cache pode terminar de carregar antes do onLoad ser ligado
-          ref={(img) => {
-            if (img?.complete && img.naturalWidth) {
-              setHorizontal(img.naturalWidth / img.naturalHeight > 0.8);
-            }
-          }}
-          src={post.midiaUrl}
-          alt={nomeComAno}
-          fetchPriority={prioridade ? "high" : "auto"}
-          draggable={false}
-          className={classeMidia}
-          onLoad={(e) =>
-            setHorizontal(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight > 0.8)
-          }
-        />
-      )}
-
-      {!horizontal && fundo && (
-        <div className="reel-continuacao" aria-hidden="true">
-          <div>
-            <img src={fundo} alt="" />
-            <img src={fundo} alt="" />
-          </div>
-        </div>
-      )}
-
-      <button
-        type="button"
-        onClick={aoTocar}
-        aria-label={
-          post.midiaTipo === "VIDEO"
-            ? parado
-              ? "Reproduzir vídeo"
-              : "Pausar vídeo"
-            : `Foto de ${nomeComAno}`
-        }
-        className="absolute inset-0 touch-manipulation outline-none"
-      >
-        {parado && (
-          <Play className="absolute top-1/2 left-1/2 size-16 -translate-1/2 fill-white/80 text-transparent" />
-        )}
-        {coracao && (
-          <Heart
-            key={coracao.id}
-            onAnimationEnd={() => setCoracao(null)}
-            className="reel-coracao pointer-events-none absolute size-24 fill-red-500 text-red-500"
-            style={{ left: coracao.x - 48, top: coracao.y - 48 }}
+            onTimeUpdate={(e) => {
+              const { currentTime, duration } = e.currentTarget;
+              if (progressoRef.current && duration) {
+                progressoRef.current.style.transform = `scaleX(${currentTime / duration})`;
+              }
+            }}
           />
-        )}
-      </button>
+          {!horizontal && <FundoMidia src={post.capaUrl} horizontal={false} />}
+          <button
+            type="button"
+            onClick={aoTocar}
+            aria-label={parado ? "Reproduzir vídeo" : "Pausar vídeo"}
+            className="absolute inset-0 touch-manipulation outline-none"
+          >
+            {parado && (
+              <Play className="absolute top-1/2 left-1/2 size-16 -translate-1/2 fill-white/80 text-transparent" />
+            )}
+          </button>
+        </>
+      ) : (
+        <CarrosselFotos
+          fotos={post.fotos}
+          nome={nomeComAno}
+          ativo={ativo}
+          pausado={pausado}
+          prioridade={prioridade}
+          atual={foto}
+          aoMudar={setFoto}
+          aoTocar={aoTocar}
+        />
+      )}
+
+      {coracao && (
+        <Heart
+          key={coracao.id}
+          onAnimationEnd={() => setCoracao(null)}
+          className="reel-coracao pointer-events-none absolute size-24 fill-red-500 text-red-500"
+          style={{ left: coracao.x - 48, top: coracao.y - 48 }}
+        />
+      )}
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 reel-rodape px-4 pt-28 pb-[calc(var(--barra-base,0px)+max(1rem,env(safe-area-inset-bottom)))]">
         <div className="flex items-end gap-4">
@@ -302,6 +274,20 @@ export function ReelSlide({
             </Acao>
           </div>
         </div>
+
+        {post.fotos.length > 1 && (
+          <div className="mt-3 flex justify-center gap-1.5" aria-hidden="true">
+            {post.fotos.map((_, i) => (
+              <span
+                key={i}
+                className={cn(
+                  "size-1.5 rounded-full bg-white/40 transition-colors",
+                  i === foto && "bg-white",
+                )}
+              />
+            ))}
+          </div>
+        )}
 
         <a
           href={linkWhatsApp}

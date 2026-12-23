@@ -70,7 +70,7 @@ export function ImportarDialog({
         <DialogHeader>
           <DialogTitle>Trazer do estoque</DialogTitle>
           <DialogDescription>
-            As peças entram como rascunho, com uma cópia dos dados e da primeira foto.
+            As peças entram como rascunho, com uma cópia dos dados e das fotos.
           </DialogDescription>
         </DialogHeader>
 

@@ -6,6 +6,7 @@ import { registrarAuditoria } from "../services/auditoria.service";
 import {
   CHAVE_OCULTAR_VENDIDOS,
   estaVendido,
+  MAXIMO_FOTOS,
   STATUS_FORA_DO_FEED,
   vendidosOcultos,
 } from "../services/reels.service";
@@ -31,6 +32,7 @@ const dadosPost = z
     midiaTipo: z.enum(["VIDEO", "IMAGEM"]).nullable(),
     midiaUrl: urlMidia.nullable(),
     capaUrl: urlMidia.nullable(),
+    fotosExtras: z.array(urlMidia).max(MAXIMO_FOTOS - 1).optional(), // ausente em abas antigas
     publicado: z.boolean(),
     vendido: z.boolean().optional(), // ausente em abas abertas antes de uma atualizacao: mantem o valor atual
   })
@@ -139,13 +141,13 @@ export const reelsAdminRouter = router({
           status: { notIn: [...STATUS_FORA_DO_FEED] },
         },
         orderBy: { createdAt: "asc" },
-        include: { fotos: { take: 1, orderBy: { ordem: "asc" } } },
+        include: { fotos: { take: MAXIMO_FOTOS, orderBy: { ordem: "asc" } } },
       });
       const topo = await proximaOrdemNoTopo();
 
       const { count } = await prisma.reelPost.createMany({
         data: pecas.map((peca, i) => {
-          const fotoUrl = peca.fotos[0]?.url ?? null;
+          const [fotoUrl = null, ...fotosExtras] = peca.fotos.map((foto) => foto.url);
           return {
             pecaId: peca.id,
             marca: peca.marca,
@@ -156,6 +158,7 @@ export const reelsAdminRouter = router({
             preco: peca.valorEstimadoVenda,
             midiaTipo: fotoUrl ? ("IMAGEM" as const) : null,
             midiaUrl: fotoUrl,
+            fotosExtras,
             ordem: topo - i,
           };
         }),

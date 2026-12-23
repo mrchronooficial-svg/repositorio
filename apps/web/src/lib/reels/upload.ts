@@ -110,6 +110,30 @@ function gerarCapa(arquivo: File) {
   });
 }
 
+// Foto de celular passa de 4000px e pesa vários MB; o feed não usa mais que isto
+const LADO_MAXIMO_FOTO = 2160;
+
+async function reduzirFoto(arquivo: File): Promise<Blob> {
+  const imagem = await createImageBitmap(arquivo).catch(() => {
+    throw new Error(`Não foi possível abrir a foto ${arquivo.name}`);
+  });
+  const escala = Math.min(1, LADO_MAXIMO_FOTO / Math.max(imagem.width, imagem.height));
+  if (escala === 1 && arquivo.size < 1024 * 1024) return arquivo;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(imagem.width * escala);
+  canvas.height = Math.round(imagem.height * escala);
+  const contexto = canvas.getContext("2d");
+  if (!contexto) return arquivo;
+  contexto.fillStyle = "#fff"; // fundo de PNG transparente
+  contexto.fillRect(0, 0, canvas.width, canvas.height);
+  contexto.drawImage(imagem, 0, 0, canvas.width, canvas.height);
+  const reduzida = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, "image/jpeg", 0.88),
+  );
+  return reduzida && reduzida.size < arquivo.size ? reduzida : arquivo;
+}
+
 export async function enviarMidia(
   arquivo: File,
   onProgresso: (pct: number) => void,
@@ -124,7 +148,7 @@ export async function enviarMidia(
   if (arquivo.type.startsWith("image/")) {
     return {
       midiaTipo: "IMAGEM",
-      midiaUrl: await enviarArquivo(arquivo, onProgresso),
+      midiaUrl: await enviarArquivo(await reduzirFoto(arquivo), onProgresso),
       capaUrl: null,
     };
   }

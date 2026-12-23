@@ -23,10 +23,13 @@ export interface ReelPublico {
   midiaTipo: "VIDEO" | "IMAGEM";
   midiaUrl: string;
   capaUrl: string | null;
+  fotos: string[]; // todas as fotos, na ordem; vazio nos posts de vídeo
   vendido: boolean;
   curtidas: number;
   comentarios: number;
 }
+
+export const MAXIMO_FOTOS = 10;
 
 // Peças com estes status não aparecem no feed. As vendidas aparecem, com o selo "Vendido".
 export const STATUS_FORA_DO_FEED = ["DEFEITO", "PERDA"] as const;
@@ -101,6 +104,7 @@ export async function listarReelsPublicos(): Promise<ReelPublico[]> {
             midiaTipo: post.midiaTipo,
             midiaUrl: post.midiaUrl,
             capaUrl: post.capaUrl,
+            fotos: post.midiaTipo === "IMAGEM" ? [post.midiaUrl, ...post.fotosExtras] : [],
             vendido: !ocultarVendidos && estaVendido(post),
             curtidas: curtidasIniciais(post.id) + post._count.curtidas,
             comentarios: post._count.comentarios,

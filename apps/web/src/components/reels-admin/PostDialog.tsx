@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Upload } from "lucide-react";
+import { ArrowLeft, ArrowRight, ImagePlus, Images, Loader2, Upload, Video, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { formatarPreco } from "@/lib/catalogo/price";
+import { MAXIMO_FOTOS } from "@/lib/reels/midia";
 import { enviarMidia, type MidiaEnviada } from "@/lib/reels/upload";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/utils/trpc";
@@ -28,6 +29,16 @@ const numeroOuNulo = (valor: string) => {
   const n = Number(valor.replace(",", "."));
   return valor.trim() && Number.isFinite(n) ? n : null;
 };
+
+const ACEITOS = {
+  VIDEO: { "video/mp4": [".mp4"], "video/quicktime": [".mov"], "video/webm": [".webm"] },
+  IMAGEM: { "image/jpeg": [".jpg", ".jpeg"], "image/png": [".png"], "image/webp": [".webp"] },
+};
+
+const TIPOS = [
+  ["VIDEO", "Vídeo", Video],
+  ["IMAGEM", "Fotos", Images],
+] as const;
 
 export function PostDialog({
   post,
@@ -46,11 +57,18 @@ export function PostDialog({
   const [legenda, setLegenda] = useState(post?.legenda ?? "");
   const [publicado, setPublicado] = useState(post?.publicado ?? false);
   const [vendido, setVendido] = useState(post?.vendido ?? false);
-  const [midia, setMidia] = useState<MidiaEnviada | null>(
-    post?.midiaTipo && post.midiaUrl
-      ? { midiaTipo: post.midiaTipo, midiaUrl: post.midiaUrl, capaUrl: post.capaUrl }
+  const [tipo, setTipo] = useState<"VIDEO" | "IMAGEM">(post?.midiaTipo ?? "VIDEO");
+  // Vídeo e fotos ficam separados: trocar o tipo não perde o que já foi enviado
+  const [video, setVideo] = useState<MidiaEnviada | null>(
+    post?.midiaTipo === "VIDEO" && post.midiaUrl
+      ? { midiaTipo: "VIDEO", midiaUrl: post.midiaUrl, capaUrl: post.capaUrl }
       : null,
   );
+  const [fotos, setFotos] = useState<string[]>(
+    post?.midiaTipo === "IMAGEM" && post.midiaUrl ? [post.midiaUrl, ...post.fotosExtras] : [],
+  );
+  const temMidia = tipo === "VIDEO" ? video !== null : fotos.length > 0;
+  const sobraDoOutroTipo = tipo === "VIDEO" ? fotos.length > 0 : video !== null;
   const [progresso, setProgresso] = useState<number | null>(null);
   const enviando = progresso !== null;
 
@@ -65,23 +83,58 @@ export function PostDialog({
     }),
   );
 
+  const enviarVideo = async (arquivo: File) => {
+    const enviada = await enviarMidia(arquivo, setProgresso);
+    setVideo(enviada);
+    if (enviada.precisaConverter) {
+      toast.warning(
+        "Vídeo enviado, mas ainda precisa ser convertido. Até lá, alguns celulares não mostram o vídeo.",
+        { duration: 10_000 },
+      );
+    }
+  };
+
+  // Uma por vez: se alguma falhar, as anteriores já entraram no post
+  const enviarFotos = async (arquivos: File[]) => {
+    const vagas = MAXIMO_FOTOS - fotos.length;
+    if (arquivos.length > vagas) {
+      toast.warning(`Cada post aceita até ${MAXIMO_FOTOS} fotos. As que passaram do limite ficaram de fora.`);
+    }
+    const aceitas = arquivos.slice(0, vagas);
+    for (const [i, arquivo] of aceitas.entries()) {
+      const { midiaUrl } = await enviarMidia(arquivo, (pct) =>
+        setProgresso((i * 100 + pct) / aceitas.length),
+      );
+      setFotos((atuais) => [...atuais, midiaUrl]);
+    }
+  };
+
+  const moverFoto = (de: number, para: number) =>
+    setFotos((atuais) => {
+      const novas = [...atuais];
+      novas.splice(para, 0, ...novas.splice(de, 1));
+      return novas;
+    });
+
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
-    multiple: false,
+    multiple: tipo === "IMAGEM",
+    accept: ACEITOS[tipo],
     noClick: true,
     noKeyboard: true,
     disabled: enviando,
-    onDrop: async ([arquivo]) => {
-      if (!arquivo) return;
+    onDropRejected: () => {
+      toast.error(
+        tipo === "VIDEO"
+          ? "Envie um vídeo por vez, em MP4, MOV ou WebM. Para fotos, mude o tipo do post."
+          : "Algum arquivo não foi aceito. Use fotos JPG, PNG ou WebP.",
+      );
+    },
+    onDropAccepted: async (arquivos) => {
+      const [primeiro] = arquivos;
+      if (!primeiro) return;
       setProgresso(0);
       try {
-        const enviada = await enviarMidia(arquivo, setProgresso);
-        setMidia(enviada);
-        if (enviada.precisaConverter) {
-          toast.warning(
-            "Vídeo enviado, mas ainda precisa ser convertido. Até lá, alguns celulares não mostram o vídeo.",
-            { duration: 10_000 },
-          );
-        }
+        await (tipo === "VIDEO" ? enviarVideo(primeiro) : enviarFotos(arquivos));
       } catch (erro) {
         toast.error(erro instanceof Error ? erro.message : "Erro ao enviar o arquivo");
       } finally {
@@ -115,10 +168,11 @@ export function PostDialog({
                 materialCaixa: material.trim() || null,
                 preco: centavos > 0 ? centavos / 100 : null,
                 legenda: legenda.trim() || null,
-                midiaTipo: midia?.midiaTipo ?? null,
-                midiaUrl: midia?.midiaUrl ?? null,
-                capaUrl: midia?.capaUrl ?? null,
-                publicado: publicado && midia !== null,
+                midiaTipo: temMidia ? tipo : null,
+                midiaUrl: (tipo === "VIDEO" ? video?.midiaUrl : fotos[0]) ?? null,
+                capaUrl: (tipo === "VIDEO" && video?.capaUrl) || null,
+                fotosExtras: tipo === "IMAGEM" ? fotos.slice(1) : [],
+                publicado: publicado && temMidia,
                 // Com peça vinculada, o selo segue o estoque
                 vendido: !post?.peca && vendido,
               },
@@ -127,56 +181,148 @@ export function PostDialog({
           className="space-y-6"
         >
           <div className="grid gap-6 sm:grid-cols-[220px_1fr]">
-            <div
-              {...getRootProps()}
-              className={cn(
-                "relative aspect-[9/16] w-full overflow-hidden rounded-xl border bg-muted",
-                !midia && "border-dashed",
-                isDragActive && "border-primary ring-2 ring-primary/30",
-              )}
-            >
-              <input {...getInputProps()} aria-label="Vídeo ou foto do post" />
-              {midia?.midiaTipo === "VIDEO" ? (
-                <video
-                  key={midia.midiaUrl}
-                  src={midia.midiaUrl}
-                  poster={midia.capaUrl ?? undefined}
-                  controls
-                  muted
-                  playsInline
-                  className="size-full object-cover"
-                />
-              ) : midia ? (
-                <img src={midia.midiaUrl} alt="" className="size-full object-cover" />
-              ) : null}
+            <div className="space-y-3">
+              <div role="group" aria-label="Tipo do post" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+                {TIPOS.map(([valor, rotulo, Icone]) => (
+                  <button
+                    key={valor}
+                    type="button"
+                    aria-pressed={tipo === valor}
+                    disabled={enviando}
+                    onClick={() => setTipo(valor)}
+                    className={cn(
+                      "flex items-center justify-center gap-2 rounded-md py-1.5 text-sm font-medium text-muted-foreground transition-colors disabled:opacity-50",
+                      tipo === valor && "bg-background text-foreground shadow-xs",
+                    )}
+                  >
+                    <Icone className="size-4" /> {rotulo}
+                  </button>
+                ))}
+              </div>
 
-              {enviando ? (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/90 px-6">
-                  <Loader2 className="size-6 animate-spin" />
-                  <p className="text-sm tabular-nums">Enviando {Math.round(progresso)}%</p>
-                </div>
-              ) : midia ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={open}
-                  className="absolute top-3 left-3"
-                >
-                  <Upload /> Trocar
-                </Button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={open}
-                  className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-5 text-center"
-                >
-                  <Upload className="size-6 text-muted-foreground" />
-                  <span className="text-sm font-medium">Enviar vídeo ou foto</span>
-                  <span className="text-xs text-muted-foreground">
-                    De preferência na vertical (9:16), até 200 MB
-                  </span>
-                </button>
+              <div
+                {...getRootProps()}
+                className={cn(
+                  "relative w-full overflow-hidden rounded-xl border bg-muted",
+                  (tipo === "VIDEO" || !temMidia) && "aspect-[9/16]",
+                  !temMidia && "border-dashed",
+                  isDragActive && "border-primary ring-2 ring-primary/30",
+                )}
+              >
+                <input {...getInputProps()} aria-label={tipo === "VIDEO" ? "Vídeo do post" : "Fotos do post"} />
+                {!temMidia ? (
+                  <button
+                    type="button"
+                    onClick={open}
+                    className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-5 text-center"
+                  >
+                    <Upload className="size-6 text-muted-foreground" />
+                    <span className="text-sm font-medium">
+                      {tipo === "VIDEO" ? "Enviar vídeo" : "Enviar fotos"}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {tipo === "VIDEO"
+                        ? "De preferência na vertical (9:16), até 200 MB"
+                        : `Até ${MAXIMO_FOTOS}. Pode escolher várias de uma vez.`}
+                    </span>
+                  </button>
+                ) : tipo === "VIDEO" ? (
+                  <>
+                    <video
+                      key={video?.midiaUrl}
+                      src={video?.midiaUrl}
+                      poster={video?.capaUrl ?? undefined}
+                      controls
+                      muted
+                      playsInline
+                      className="size-full object-cover"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={open}
+                      className="absolute top-3 left-3"
+                    >
+                      <Upload /> Trocar
+                    </Button>
+                  </>
+                ) : (
+                  <ol className="grid grid-cols-2 gap-2 p-2">
+                    {fotos.map((url, i) => (
+                      <li key={url} className="overflow-hidden rounded-lg border bg-background">
+                        <div className="relative aspect-square">
+                          <img src={url} alt={`Foto ${i + 1}`} className="size-full object-cover" />
+                          <span className="absolute top-1 left-1 rounded bg-black/60 px-1.5 text-xs text-white tabular-nums">
+                            {i === 0 ? "Capa" : i + 1}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            disabled={i === 0 || enviando}
+                            onClick={() => moverFoto(i, i - 1)}
+                            aria-label={`Mostrar a foto ${i + 1} antes`}
+                            title="Mostrar antes"
+                          >
+                            <ArrowLeft />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            disabled={enviando}
+                            onClick={() => setFotos(fotos.filter((_, j) => j !== i))}
+                            aria-label={`Remover a foto ${i + 1}`}
+                            title="Remover"
+                          >
+                            <X />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            disabled={i === fotos.length - 1 || enviando}
+                            onClick={() => moverFoto(i, i + 1)}
+                            aria-label={`Mostrar a foto ${i + 1} depois`}
+                            title="Mostrar depois"
+                          >
+                            <ArrowRight />
+                          </Button>
+                        </div>
+                      </li>
+                    ))}
+                    {fotos.length < MAXIMO_FOTOS && (
+                      <li>
+                        <button
+                          type="button"
+                          onClick={open}
+                          className="flex size-full min-h-24 flex-col items-center justify-center gap-1 rounded-lg border border-dashed bg-background text-xs font-medium"
+                        >
+                          <ImagePlus className="size-5 text-muted-foreground" />
+                          Adicionar
+                        </button>
+                      </li>
+                    )}
+                  </ol>
+                )}
+
+                {enviando && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/90 px-6">
+                    <Loader2 className="size-6 animate-spin" />
+                    <p className="text-sm tabular-nums">Enviando {Math.round(progresso)}%</p>
+                  </div>
+                )}
+              </div>
+
+              {sobraDoOutroTipo && (
+                <p className="text-xs text-muted-foreground">
+                  {tipo === "VIDEO"
+                    ? "Ao salvar com vídeo, as fotos saem deste post."
+                    : "Ao salvar com fotos, o vídeo sai deste post."}
+                </p>
               )}
             </div>
 
@@ -247,11 +393,11 @@ export function PostDialog({
               )}
               <label className="flex items-center gap-3 text-sm sm:col-span-2">
                 <Switch
-                  checked={publicado && midia !== null}
-                  disabled={!midia}
+                  checked={publicado && temMidia}
+                  disabled={!temMidia}
                   onCheckedChange={(valor) => setPublicado(valor)}
                 />
-                {midia ? "Publicar no catálogo" : "Envie um vídeo ou foto para poder publicar"}
+                {temMidia ? "Publicar no catálogo" : "Envie um vídeo ou foto para poder publicar"}
               </label>
             </div>
           </div>
