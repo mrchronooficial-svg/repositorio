@@ -6,6 +6,7 @@ import { Clapperboard, ExternalLink, Link2, Loader2, PackagePlus, Plus } from "l
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { AcessosAoVivo } from "@/components/reels-admin/AcessosAoVivo";
 import { ComentariosAdmin } from "@/components/reels-admin/ComentariosAdmin";
 import { ImportarDialog } from "@/components/reels-admin/ImportarDialog";
 import { PostCard } from "@/components/reels-admin/PostCard";
@@ -115,6 +116,8 @@ export function CatalogoReelsPage() {
           </Button>
         </div>
       </div>
+
+      <AcessosAoVivo />
 
       <label className="flex items-center justify-between gap-4 rounded-xl border p-4">
         <span>

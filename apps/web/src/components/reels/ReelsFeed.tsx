@@ -35,6 +35,15 @@ export function ReelsFeed({ posts, origem, telaCheia }: ReelsFeedProps) {
 
   useEffect(() => setCurtidos(lerCurtidos()), []);
 
+  // Conta a abertura da página uma única vez (ver o contador na aba Catálogo Reels)
+  const { mutate: registrarAcesso } = useMutation(trpc.reels.registrarAcesso.mutationOptions());
+  const acessoRegistrado = useRef(false);
+  useEffect(() => {
+    if (acessoRegistrado.current) return;
+    acessoRegistrado.current = true;
+    registrarAcesso({ visitanteId: obterVisitanteId() });
+  }, [registrarAcesso]);
+
   // Em tela cheia quem rola é o documento; nos demais casos, a área do feed
   const medir = useCallback(() => {
     const feed = feedRef.current;

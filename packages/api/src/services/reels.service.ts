@@ -49,6 +49,27 @@ export async function vendidosOcultos() {
   return config?.valor === "true";
 }
 
+// Cada abertura do feed vira um evento na tabela de eventos do catálogo. O tipo próprio e
+// o deviceType vazio mantêm estes acessos fora dos números do catálogo antigo.
+const TIPO_ACESSO = "reels_pageview";
+const UMA_HORA = 60 * 60 * 1000;
+
+export async function registrarAcessoReels(visitanteId: string) {
+  await prisma.catalogoEvento.create({ data: { tipo: TIPO_ACESSO, metadata: visitanteId } });
+}
+
+export async function acessosReelsUltimaHora() {
+  const porVisitante = await prisma.catalogoEvento.groupBy({
+    by: ["metadata"],
+    where: { tipo: TIPO_ACESSO, createdAt: { gte: new Date(Date.now() - UMA_HORA) } },
+    _count: { _all: true },
+  });
+  return {
+    acessos: porVisitante.reduce((soma, v) => soma + v._count._all, 0),
+    pessoas: porVisitante.length,
+  };
+}
+
 // Post visível ao público: publicado, com mídia e com a peça vinculada
 // (se houver) à venda ou vendida. O estoque é apenas consultado, nunca alterado.
 export const whereReelVisivel = {

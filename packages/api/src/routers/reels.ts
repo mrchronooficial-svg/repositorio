@@ -2,7 +2,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { publicProcedure, router } from "../index";
 import prisma from "@gestaomrchrono/db";
-import { whereReelVisivel } from "../services/reels.service";
+import { registrarAcessoReels, whereReelVisivel } from "../services/reels.service";
 import {
   checkRateLimit,
   maybeCleanupBuckets,
@@ -37,6 +37,16 @@ async function exigirReelVisivel(postId: string) {
 }
 
 export const reelsRouter = router({
+  // Uma chamada por abertura da página. O limite é alto porque, na rede de celular,
+  // muitos clientes diferentes chegam com o mesmo IP.
+  registrarAcesso: publicProcedure
+    .input(z.object({ visitanteId: z.string().uuid() }))
+    .mutation(async ({ input, ctx }) => {
+      limitarPorIp("acesso", ctx.ip, 300, 60_000);
+      await registrarAcessoReels(input.visitanteId);
+      return { success: true };
+    }),
+
   // Define o estado da curtida (repetir a chamada não duplica)
   curtir: publicProcedure
     .input(

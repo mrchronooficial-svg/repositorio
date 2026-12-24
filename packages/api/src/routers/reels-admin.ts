@@ -4,6 +4,7 @@ import { router, socioOuAdminProcedure } from "../index";
 import prisma from "@gestaomrchrono/db";
 import { registrarAuditoria } from "../services/auditoria.service";
 import {
+  acessosReelsUltimaHora,
   CHAVE_OCULTAR_VENDIDOS,
   estaVendido,
   MAXIMO_FOTOS,
@@ -75,6 +76,8 @@ export const reelsAdminRouter = router({
   }),
 
   vendidosOcultos: socioOuAdminProcedure.query(() => vendidosOcultos()),
+
+  acessosUltimaHora: socioOuAdminProcedure.query(() => acessosReelsUltimaHora()),
 
   // Esconde ou volta a mostrar o selo "Vendido" para os clientes, em todos os posts
   ocultarVendidos: socioOuAdminProcedure
