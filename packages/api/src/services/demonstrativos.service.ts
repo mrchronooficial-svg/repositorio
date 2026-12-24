@@ -437,13 +437,78 @@ async function getSaldoInicialCaixa(): Promise<number> {
 }
 
 /**
+ * Repasses de consignação até a data (exclusiva): quanto já tinha sido pago aos
+ * consignantes e quanto era devido pelas vendas feitas até ali.
+ * O pagamento conta na data do repasse; sem data registrada, vale a data da venda.
+ */
+async function calcularRepassesAte(
+  dataFimExclusivo: Date
+): Promise<{ feito: number; pendente: number }> {
+  const [feitoAgg, devidoAgg] = await Promise.all([
+    prisma.venda.aggregate({
+      _sum: { valorRepasseFeito: true },
+      where: {
+        cancelada: false,
+        OR: [
+          { dataRepasse: { lt: dataFimExclusivo } },
+          { dataRepasse: null, dataVenda: { lt: dataFimExclusivo } },
+        ],
+      },
+    }),
+    prisma.venda.aggregate({
+      _sum: { valorRepasseDevido: true },
+      where: { cancelada: false, dataVenda: { lt: dataFimExclusivo } },
+    }),
+  ]);
+  const feito = Number(feitoAgg._sum.valorRepasseFeito || 0);
+  const devido = Number(devidoAgg._sum.valorRepasseDevido || 0);
+  return { feito, pendente: devido - feito };
+}
+
+/**
+ * Compras de peças próprias a pagar na data (exclusiva): o que ainda está em aberto
+ * hoje mais o que só foi pago depois da data, das peças cadastradas até ela.
+ */
+async function calcularComprasAPagarAte(dataFimExclusivo: Date): Promise<number> {
+  const pecas = await prisma.peca.findMany({
+    where: {
+      origemTipo: filtroOrigemPropria,
+      arquivado: false,
+      createdAt: { lt: dataFimExclusivo },
+      OR: [
+        { statusPagamentoFornecedor: { in: ["NAO_PAGO", "PARCIAL"] } },
+        { pagamentosFornecedor: { some: { data: { gte: dataFimExclusivo } } } },
+      ],
+    },
+    select: {
+      valorCompra: true,
+      valorPagoFornecedor: true,
+      statusPagamentoFornecedor: true,
+      pagamentosFornecedor: {
+        where: { data: { gte: dataFimExclusivo } },
+        select: { valor: true },
+      },
+    },
+  });
+
+  return pecas.reduce((total, p) => {
+    const emAbertoHoje =
+      p.statusPagamentoFornecedor === "PAGO"
+        ? 0
+        : Number(p.valorCompra || 0) - Number(p.valorPagoFornecedor || 0);
+    const pagoDepois = p.pagamentosFornecedor.reduce((soma, pg) => soma + Number(pg.valor), 0);
+    return total + emAbertoHoje + pagoDepois;
+  }, 0);
+}
+
+/**
  * Calcula o Caixa real da empresa usando abordagem operacional pura.
  *
  * Caixa = Saldo Inicial de Caixa (calibrado)
  *       + pagamentos PIX recebidos de clientes (valor cheio)
  *       + pagamentos Cartão recebidos de clientes (líquido de MDR)
  *       − pagamentos a fornecedores (compras de peças)
- *       − repasses de consignação feitos
+ *       − repasses de consignação feitos até a data
  *       + entradas contábeis não ligadas a vendas em 1.1.1 (transferências, etc.)
  *       − saídas contábeis não ligadas a vendas de 1.1.1 (despesas, distribuições, etc.)
  *
@@ -489,12 +554,8 @@ async function calcularCaixaReal(
   });
   const totalPagFornecedores = Number(pagFornecedorAgg._sum.valor || 0);
 
-  // 4. Repasses de consignação feitos (saída de caixa)
-  const repassesAgg = await prisma.venda.aggregate({
-    _sum: { valorRepasseFeito: true },
-    where: { cancelada: false },
-  });
-  const totalRepasses = Number(repassesAgg._sum.valorRepasseFeito || 0);
+  // 4. Repasses de consignação feitos até a data (saída de caixa)
+  const { feito: totalRepasses } = await calcularRepassesAte(dataFimExclusivo);
 
   // 5. Movimentos contábeis não ligados a vendas em contas 1.1.1
   const movNaoVenda = await prisma.linhaLancamento.findMany({
@@ -619,14 +680,18 @@ export async function gerarBalanco(mes: number, ano: number): Promise<BalancoRes
   const caixa = await calcularCaixaReal(dataFimExclusivo);
   const totalCaixa = caixa.total;
 
-  // 2. Contas a Receber — vendas não pagas/parciais
+  // 2. Contas a Receber — o que faltava receber no fim do mês, inclusive de vendas
+  //    que foram pagas depois
   //    PIX: valor cheio (sem MDR)
   //    Cartão: valor líquido (descontando MDR que será retido pela operadora)
   const vendasRecebiveis = await prisma.venda.findMany({
     where: {
       cancelada: false,
       dataVenda: { lt: dataFimExclusivo },
-      statusPagamento: { in: ["NAO_PAGO", "PARCIAL"] },
+      OR: [
+        { statusPagamento: { in: ["NAO_PAGO", "PARCIAL"] } },
+        { pagamentos: { some: { data: { gte: dataFimExclusivo } } } },
+      ],
     },
     include: {
       pagamentos: { where: { data: { lt: dataFimExclusivo } }, select: { valor: true } },
@@ -668,32 +733,11 @@ export async function gerarBalanco(mes: number, ano: number): Promise<BalancoRes
   // PASSIVO
   // ─────────────────────────────────────────────────
 
-  // 1. Fornecedores — repasses de consignação pendentes
-  const repassesPendentesAgg = await prisma.venda.aggregate({
-    where: {
-      cancelada: false,
-      statusRepasse: { in: ["PENDENTE", "PARCIAL"] },
-    },
-    _sum: { valorRepasseDevido: true, valorRepasseFeito: true },
-  });
-  const repasseConsignacao = round2(
-    Number(repassesPendentesAgg._sum.valorRepasseDevido || 0) -
-    Number(repassesPendentesAgg._sum.valorRepasseFeito || 0)
-  );
+  // 1. Fornecedores — repasses de consignação pendentes no fim do mês
+  const repasseConsignacao = round2((await calcularRepassesAte(dataFimExclusivo)).pendente);
 
-  // 2. Fornecedores — peças próprias (compra/encomenda) não pagas
-  const comprasNaoPagasAgg = await prisma.peca.aggregate({
-    where: {
-      origemTipo: filtroOrigemPropria,
-      statusPagamentoFornecedor: { in: ["NAO_PAGO", "PARCIAL"] },
-      arquivado: false,
-    },
-    _sum: { valorCompra: true, valorPagoFornecedor: true },
-  });
-  const fornecedoresCompras = round2(
-    Number(comprasNaoPagasAgg._sum.valorCompra || 0) -
-    Number(comprasNaoPagasAgg._sum.valorPagoFornecedor || 0)
-  );
+  // 2. Fornecedores — peças próprias (compra/encomenda) não pagas no fim do mês
+  const fornecedoresCompras = round2(await calcularComprasAPagarAte(dataFimExclusivo));
   const totalFornecedores = round2(repasseConsignacao + fornecedoresCompras);
 
   // 3. Obrigações Fiscais e Outras — de lançamentos contábeis
