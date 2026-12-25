@@ -22,6 +22,7 @@ interface PostCardProps {
   ocupado: boolean;
   aoEditar: () => void;
   aoPublicar: (publicado: boolean) => void;
+  aoMudarNatal: (ligada: boolean) => void;
   aoMover: (direcao: "antes" | "depois") => void;
   aoExcluir: () => void;
   arrastando: boolean; // este é o post que está sendo arrastado
@@ -39,6 +40,7 @@ export function PostCard({
   ocupado,
   aoEditar,
   aoPublicar,
+  aoMudarNatal,
   aoMover,
   aoExcluir,
   arrastando,
@@ -151,6 +153,14 @@ export function PostCard({
             </span>
           </div>
         </div>
+
+        <label className="flex cursor-pointer items-center gap-2 text-sm">
+          <Switch
+            checked={post.condicaoNatal}
+            onCheckedChange={(ligada) => aoMudarNatal(ligada)}
+          />
+          Condição Natal
+        </label>
 
         <div className="-mx-1 flex justify-between border-t pt-2">
           <div className="flex">

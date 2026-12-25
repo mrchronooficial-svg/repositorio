@@ -25,6 +25,7 @@ export interface ReelPublico {
   capaUrl: string | null;
   fotos: string[]; // todas as fotos, na ordem; vazio nos posts de vídeo
   vendido: boolean;
+  condicaoNatal: boolean; // mostra a pílula "Condição Natal"
   curtidas: number;
   comentarios: number;
 }
@@ -47,6 +48,31 @@ export async function vendidosOcultos() {
     where: { chave: CHAVE_OCULTAR_VENDIDOS },
   });
   return config?.valor === "true";
+}
+
+// Botão "Condição Natal" de cada post. Todos começam ligados: só os desligados têm
+// uma linha nas configurações, então posts novos também já nascem com a condição.
+const PREFIXO_SEM_NATAL = "reels_sem_natal:";
+
+export async function postsSemNatal() {
+  const linhas = await prisma.configuracao.findMany({
+    where: { chave: { startsWith: PREFIXO_SEM_NATAL } },
+    select: { chave: true },
+  });
+  return new Set(linhas.map((linha) => linha.chave.slice(PREFIXO_SEM_NATAL.length)));
+}
+
+export async function definirCondicaoNatal(postId: string, ligada: boolean) {
+  const chave = PREFIXO_SEM_NATAL + postId;
+  if (ligada) {
+    await prisma.configuracao.deleteMany({ where: { chave } });
+  } else {
+    await prisma.configuracao.upsert({
+      where: { chave },
+      update: {},
+      create: { chave, valor: "true" },
+    });
+  }
 }
 
 // Cada abertura do feed vira um evento na tabela de eventos do catálogo. O tipo próprio e
@@ -96,8 +122,9 @@ function curtidasIniciais(postId: string) {
 }
 
 export async function listarReelsPublicos(): Promise<ReelPublico[]> {
-  const [ocultarVendidos, posts] = await Promise.all([
+  const [ocultarVendidos, semNatal, posts] = await Promise.all([
     vendidosOcultos(),
+    postsSemNatal(),
     prisma.reelPost.findMany({
       where: whereReelVisivel,
       orderBy: [{ ordem: "asc" }, { createdAt: "desc" }],
@@ -127,6 +154,7 @@ export async function listarReelsPublicos(): Promise<ReelPublico[]> {
             capaUrl: post.capaUrl,
             fotos: post.midiaTipo === "IMAGEM" ? [post.midiaUrl, ...post.fotosExtras] : [],
             vendido: !ocultarVendidos && estaVendido(post),
+            condicaoNatal: !semNatal.has(post.id),
             curtidas: curtidasIniciais(post.id) + post._count.curtidas,
             comentarios: post._count.comentarios,
           },

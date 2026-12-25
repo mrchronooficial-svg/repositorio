@@ -6,8 +6,10 @@ import { registrarAuditoria } from "../services/auditoria.service";
 import {
   acessosReelsUltimaHora,
   CHAVE_OCULTAR_VENDIDOS,
+  definirCondicaoNatal,
   estaVendido,
   MAXIMO_FOTOS,
+  postsSemNatal,
   STATUS_FORA_DO_FEED,
   vendidosOcultos,
 } from "../services/reels.service";
@@ -51,21 +53,25 @@ async function proximaOrdemNoTopo() {
 
 export const reelsAdminRouter = router({
   listar: socioOuAdminProcedure.query(async () => {
-    const posts = await prisma.reelPost.findMany({
-      orderBy: [{ ordem: "asc" }, { createdAt: "desc" }],
-      include: {
-        peca: { select: { id: true, sku: true, status: true, arquivado: true } },
-        _count: {
-          select: { curtidas: true, comentarios: { where: { aprovado: true } } },
+    const [semNatal, posts] = await Promise.all([
+      postsSemNatal(),
+      prisma.reelPost.findMany({
+        orderBy: [{ ordem: "asc" }, { createdAt: "desc" }],
+        include: {
+          peca: { select: { id: true, sku: true, status: true, arquivado: true } },
+          _count: {
+            select: { curtidas: true, comentarios: { where: { aprovado: true } } },
+          },
         },
-      },
-    });
+      }),
+    ]);
 
     return posts.map(({ peca, preco, _count, ...post }) => ({
       ...post,
       preco: preco === null ? null : Number(preco),
       peca: peca && { id: peca.id, sku: peca.sku },
       vendido: estaVendido({ vendido: post.vendido, peca }),
+      condicaoNatal: !semNatal.has(post.id),
       foraDoFeed:
         peca !== null &&
         (peca.arquivado ||
@@ -223,6 +229,21 @@ export const reelsAdminRouter = router({
       return { success: true };
     }),
 
+  // Liga ou desliga a pílula "Condição Natal" do post para os clientes
+  condicaoNatal: socioOuAdminProcedure
+    .input(z.object({ id: z.string().cuid(), ligada: z.boolean() }))
+    .mutation(async ({ input, ctx }) => {
+      await prisma.reelPost.findUniqueOrThrow({ where: { id: input.id }, select: { id: true } });
+      await definirCondicaoNatal(input.id, input.ligada);
+      await registrarAuditoria({
+        userId: ctx.user.id,
+        acao: input.ligada ? "LIGAR_CONDICAO_NATAL" : "DESLIGAR_CONDICAO_NATAL",
+        entidade: "REEL_POST",
+        entidadeId: input.id,
+      });
+      return { success: true };
+    }),
+
   // Troca de posição com o vizinho, renumerando a lista
   mover: socioOuAdminProcedure
     .input(
@@ -290,6 +311,7 @@ export const reelsAdminRouter = router({
     .input(z.object({ id: z.string().cuid() }))
     .mutation(async ({ input, ctx }) => {
       const post = await prisma.reelPost.delete({ where: { id: input.id } });
+      await definirCondicaoNatal(input.id, true); // limpa a configuração do post
       await registrarAuditoria({
         userId: ctx.user.id,
         acao: "EXCLUIR",

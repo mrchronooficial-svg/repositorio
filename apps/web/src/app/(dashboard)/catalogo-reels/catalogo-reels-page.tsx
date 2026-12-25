@@ -40,6 +40,23 @@ export function CatalogoReelsPage() {
     },
   };
   const publicar = useMutation(trpc.reelsAdmin.publicar.mutationOptions(opcoes));
+  const condicaoNatal = useMutation(
+    trpc.reelsAdmin.condicaoNatal.mutationOptions({
+      ...opcoes,
+      // Muda na hora, para desligar vários posts em sequência sem esperar
+      onMutate: async ({ id, ligada }) => {
+        const chave = trpc.reelsAdmin.listar.queryKey();
+        await queryClient.cancelQueries({ queryKey: chave });
+        queryClient.setQueryData(chave, (atuais) =>
+          atuais?.map((p) => (p.id === id ? { ...p, condicaoNatal: ligada } : p)),
+        );
+      },
+      // Só recarrega a lista depois do último da sequência
+      onSettled: () => {
+        if (queryClient.isMutating() === 1) return opcoes.onSettled();
+      },
+    }),
+  );
   const mover = useMutation(trpc.reelsAdmin.mover.mutationOptions(opcoes));
   const posicionar = useMutation(
     trpc.reelsAdmin.posicionar.mutationOptions({
@@ -216,6 +233,7 @@ export function CatalogoReelsPage() {
                 }}
                 aoEditar={() => setEditando(post)}
                 aoPublicar={(publicado) => publicar.mutate({ id: post.id, publicado })}
+                aoMudarNatal={(ligada) => condicaoNatal.mutate({ id: post.id, ligada })}
                 aoMover={(direcao) => mover.mutate({ id: post.id, direcao })}
                 aoExcluir={() => {
                   if (
