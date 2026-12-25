@@ -25,7 +25,7 @@ export interface ReelPublico {
   capaUrl: string | null;
   fotos: string[]; // todas as fotos, na ordem; vazio nos posts de vídeo
   vendido: boolean;
-  condicaoNatal: boolean; // mostra a pílula "Condição Natal"
+  condicaoNatal: boolean; // mostra os gorros e a pílula "Condição Natal"
   curtidas: number;
   comentarios: number;
 }
@@ -154,7 +154,8 @@ export async function listarReelsPublicos(): Promise<ReelPublico[]> {
             capaUrl: post.capaUrl,
             fotos: post.midiaTipo === "IMAGEM" ? [post.midiaUrl, ...post.fotosExtras] : [],
             vendido: !ocultarVendidos && estaVendido(post),
-            condicaoNatal: !semNatal.has(post.id),
+            // Vendido fica fora do Natal, mesmo com o selo "Vendido" oculto
+            condicaoNatal: !semNatal.has(post.id) && !estaVendido(post),
             curtidas: curtidasIniciais(post.id) + post._count.curtidas,
             comentarios: post._count.comentarios,
           },

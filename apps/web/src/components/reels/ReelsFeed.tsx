@@ -143,7 +143,7 @@ export function ReelsFeed({ posts, origem, telaCheia }: ReelsFeedProps) {
       temSom={post?.midiaTipo === "VIDEO"}
       mudo={mudo}
       aoAlternarSom={() => setMudo(!mudo)}
-      condicaoNatal={post !== undefined && post.condicaoNatal && !post.vendido}
+      condicaoNatal={post?.condicaoNatal ?? false}
     />
   );
 
@@ -236,7 +236,7 @@ function Cabecalho({
   aoAlternarSom,
   condicaoNatal,
 }: {
-  condicaoNatal: boolean; // ligada no post e relógio disponível
+  condicaoNatal: boolean; // botão do post na aba Catálogo Reels: gorro e pílula
   temSom: boolean;
   mudo: boolean;
   aoAlternarSom: () => void;
@@ -245,10 +245,12 @@ function Cabecalho({
     <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between bg-gradient-to-b from-black/50 to-transparent px-4 pt-[calc(var(--barra-topo,0px)+max(0.5rem,env(safe-area-inset-top)))] pb-8">
       <div className="flex flex-col items-start">
         <div className="flex h-11 items-center">
-          <LogoInstachrono className="h-6.5 w-auto" />
+          <LogoInstachrono className="h-6.5 w-auto" gorro={condicaoNatal} />
         </div>
+        {/* Logo abaixo do nome do relógio, que faz parte do vídeo e termina a uns 12,5%
+            da altura dele */}
         {condicaoNatal && (
-          <span className="-mt-1.5 rounded-full bg-red-700 px-2.5 py-1 text-[0.6875rem] leading-none font-semibold whitespace-nowrap text-white">
+          <span className="absolute top-[calc(var(--video-topo,0px)+var(--video-altura,100dvh)*0.135)] rounded-full bg-red-700 px-2.5 py-1 text-[0.6875rem] leading-none font-semibold whitespace-nowrap text-white">
             Condição Natal
           </span>
         )}

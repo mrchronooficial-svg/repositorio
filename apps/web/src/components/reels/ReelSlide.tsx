@@ -259,7 +259,7 @@ export function ReelSlide({
         <div className="flex items-end gap-4">
           <div className="min-w-0 flex-1">
             {post.vendido && (
-              <span className="mb-5 inline-block rounded-md bg-red-600 px-2.5 py-1 text-sm font-semibold">
+              <span className="mb-3 inline-block rounded-md bg-red-600 px-2.5 py-1 text-sm font-semibold">
                 Vendido
               </span>
             )}
@@ -267,11 +267,13 @@ export function ReelSlide({
               <div className="relative shrink-0">
                 <img src="/logo-mrchrono.webp" alt="" className="size-8 rounded-full" />
                 {/* Natal: gorro apoiado no topo do ícone */}
-                <img
-                  src="/gorro-natal.webp"
-                  alt=""
-                  className="absolute -top-4 left-0.5 w-8 max-w-none rotate-6"
-                />
+                {post.condicaoNatal && (
+                  <img
+                    src="/gorro-natal.webp"
+                    alt=""
+                    className="absolute -top-4 left-0.5 w-8 max-w-none rotate-6"
+                  />
+                )}
               </div>
               <span className="text-sm font-semibold">@MrChrono</span>
             </div>

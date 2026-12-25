@@ -1,5 +1,5 @@
 // Logo do topo do feed: desenho próprio no estilo da logo atual do Instagram
-export function LogoInstachrono({ className }: { className?: string }) {
+export function LogoInstachrono({ className, gorro }: { className?: string; gorro: boolean }) {
   return (
     <svg
       role="img"
@@ -19,14 +19,16 @@ export function LogoInstachrono({ className }: { className?: string }) {
         stroke="none"
       />
       {/* Gorro de Papai Noel (Natal) apoiado no "no" final; passa um pouco da área da logo */}
-      <image
-        href="/gorro-natal.webp"
-        x="540"
-        y="-84"
-        width="172"
-        height="132"
-        transform="rotate(5 620 34)"
-      />
+      {gorro && (
+        <image
+          href="/gorro-natal.webp"
+          x="540"
+          y="-84"
+          width="172"
+          height="132"
+          transform="rotate(5 620 34)"
+        />
+      )}
     </svg>
   );
 }

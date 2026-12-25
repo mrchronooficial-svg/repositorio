@@ -154,9 +154,16 @@ export function PostCard({
           </div>
         </div>
 
-        <label className="flex cursor-pointer items-center gap-2 text-sm">
+        <label
+          className={cn(
+            "flex items-center gap-2 text-sm",
+            post.vendido ? "text-muted-foreground" : "cursor-pointer",
+          )}
+          title={post.vendido ? "Relógio vendido não mostra a condição Natal" : undefined}
+        >
           <Switch
-            checked={post.condicaoNatal}
+            checked={post.condicaoNatal && !post.vendido}
+            disabled={post.vendido}
             onCheckedChange={(ligada) => aoMudarNatal(ligada)}
           />
           Condição Natal
